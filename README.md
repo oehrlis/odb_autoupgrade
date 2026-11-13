@@ -3,6 +3,20 @@
 Oracle AutoUpgrade patching tooling for Oracle Database 19c, 21c and 23ai.
 Runs standalone or as an OraDBA extension; the same scripts and config work in both modes.
 
+## Role in the lab architecture
+
+The Oracle Home build and patch engine of the OraDBA tooling - and nothing else.
+
+- Is: patch download, `create_home`, keystore and JAR handling around Oracle AutoUpgrade. Called by
+  oradba-docker (image build, planned) and by [oradba-ansible](https://github.com/oehrlis/oradba-ansible)
+  (VMs); also usable standalone or as an oradba extension.
+- Is not: lab-aware. It knows no labs, containers, compose files or OCI resources; callers pass in what to build.
+- Neighbours: oradba-docker (calls it for images), oradba-ansible (calls it on hosts), oradba-labs (consumes the
+  resulting images, never calls the engine directly), oci-labs (hosts only), oradba (runtime).
+  Patches come from MOS or the orarepo OCI bucket.
+
+See the [lab architecture overview](https://github.com/oehrlis/oradba-labs/blob/main/docs/architecture.md).
+
 ## Prerequisites
 
 Bash 4.2+, Java 8+, `envsubst` (package `gettext`), `expect` (keystore creation) and `curl`. Details:
