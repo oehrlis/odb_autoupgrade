@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.3 - 2026-12-02
+
+### Fixed
+
+- `au_keystore.sh --create` and `--resave` without `-v` swallowed every error of the console and of `au_run.sh`
+  (for example "AutoUpgrade JAR not found"); only the ERR trap line of `au_keystore.sh` was left. A console that
+  exits non-zero now prints its last 20 output lines to stderr, passwords masked
+
 ## 0.6.2 - 2026-12-02
 
 ### Added

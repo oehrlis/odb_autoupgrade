@@ -1,7 +1,7 @@
 # odb_autoupgrade Documentation
 
 Current version: see [`../VERSION`](../VERSION) | [Changelog](../CHANGELOG.md)
-Latest release: [v0.6.2](release_notes/v0.6.2.md)
+Latest release: [v0.6.3](release_notes/v0.6.3.md)
 
 Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 
@@ -32,6 +32,7 @@ Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 
 ## Release Notes
 
+- [v0.6.3](release_notes/v0.6.3.md) - keystore console errors visible without `-v`
 - [v0.6.2](release_notes/v0.6.2.md) - container builds: keystore console fixes, masked `-v`, download
   without `home_settings`, ARM profile, container build guide
 - [v0.6.1](release_notes/v0.6.1.md) - fixes: `--groups-standard`, dry-run config output, profile keywords;

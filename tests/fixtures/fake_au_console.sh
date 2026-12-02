@@ -8,7 +8,9 @@
 # echoes every input like the real console does.
 # Env: FAKE_CONSOLE_LOG  - file receiving "<prompt>|<input>" per answer
 #      FAKE_CONSOLE_MODE - normal (default) | reject (every MOS command is
-#                          rejected) | stuck (prints an unknown prompt)
+#                          rejected) | stuck (prints an unknown prompt) |
+#                          fail (error before any prompt, exit 1) |
+#                          fail_after_pw (error after the keystore password)
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
@@ -26,6 +28,11 @@ ask() {
 
 printf 'Processing config file ...\n\n'
 
+if [[ "${MODE}" == "fail" ]]; then
+    printf '[ERROR] AutoUpgrade JAR not found at /nowhere/jar/autoupgrade.jar\n' >&2
+    exit 1
+fi
+
 if [[ "${MODE}" == "stuck" ]]; then
     ask "Unexpected question from a newer console [A|B]: "
     exit 0
@@ -39,6 +46,10 @@ else
     printf 'Starting AutoUpgrade Patching Password Loader - Type help for available options\n'
     printf 'Creating new AutoUpgrade Patching keystore - Password required\n'
     ask "Enter password:   "
+    if [[ "${MODE}" == "fail_after_pw" ]]; then
+        printf '\nKeystore error: password does not meet the policy\n'
+        exit 1
+    fi
     printf '\n'
     ask "Enter password again:   "
     printf '\nAutoUpgrade Patching keystore was successfully created\n\n'
