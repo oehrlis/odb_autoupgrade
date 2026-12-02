@@ -5,7 +5,7 @@
 # Module.....: au_env.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.3
+# Version....: v0.6.4
 # Purpose....: Configuration precedence , defaults, config rendering ,
 #              pin file parsing, env file loading with security checks.
 # License....: Apache License Version 2.0
@@ -454,8 +454,13 @@ au_read_pin() {
 
     # If AU_PATCH is set and came from caller env (not from profile), do not
     # override it; warn if a pin file also exists.
+    # A value our own parent script read from this pin file is not a caller
+    # override (au_update_jar.sh / au_keystore.sh -> au_run.sh): no WARN.
     if [[ -n "${AU_PATCH:-}" && "${_au_patch_from_profile:-false}" != true ]]; then
-        if [[ -f "${_patch_env}" ]]; then
+        if [[ "${_AU_PATCH_PIN_FILE:-}" == "${_patch_env}" && "${_AU_PATCH_PIN_VALUE:-}" == "${AU_PATCH}" ]]; then
+            _au_patch_pinned=true
+            log_debug "AU_PATCH=${AU_PATCH} inherited from pin file ${_patch_env}"
+        elif [[ -f "${_patch_env}" ]]; then
             log_warn "AU_PATCH set in caller environment; pin file ${_patch_env} not applied (caller wins)"
         fi
         return 0
@@ -515,6 +520,8 @@ au_read_pin() {
             fi
             if [[ "${_val}" =~ ^[A-Za-z0-9_.,:-]+$ ]]; then
                 AU_PATCH="${_val}"; export AU_PATCH; _au_patch_pinned=true
+                # marks the value as pin-derived for child scripts (see above)
+                export _AU_PATCH_PIN_FILE="${_patch_env}" _AU_PATCH_PIN_VALUE="${_val}"
             else
                 echo "WARN: au_patch.env line ${_lineno}: AU_PATCH value '${_val}' contains invalid characters, ignored" >&2
             fi
@@ -1160,7 +1167,11 @@ au_validate_profile() {
         _fail=true
     fi
 
-    [[ "${_fail}" == false ]] || exit 1
+    if [[ "${_fail}" == true ]]; then
+        log_error "         checked: AU_PATCH=${_patch} AU_TARGET_VERSION=${_ver} AU_PLATFORM=${_plat}"
+        log_error "         AU_PLATFORM defaults to LINUX.X64 - set it, or pass the profile (--profile)"
+        exit 1
+    fi
 }
 
 # =============================================================================

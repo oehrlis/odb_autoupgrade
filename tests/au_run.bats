@@ -1171,3 +1171,71 @@ EOF
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"envsubst not found"*"gettext"* ]]
 }
+
+# ---------------------------------------------------------------------------
+# AU_PATCH validation only in modes that read the patch list
+# ---------------------------------------------------------------------------
+
+# Pin file from an ARM download (CSPU) in an own download folder
+make_arm_pin() {
+    mkdir -p "${WORK_DIR}/dl"
+    chmod 700 "${WORK_DIR}/dl"
+    printf 'AU_PATCH=RU:19.33,OJVM:19.33,OPATCH,DPBP,CSPU\n' > "${WORK_DIR}/dl/au_patch.env"
+    chmod 600 "${WORK_DIR}/dl/au_patch.env"
+}
+
+@test "au_run.sh -version ignores a CSPU pin file without AU_PLATFORM" {
+    # Regression: every call validated AU_PATCH; a pin file from an ARM.X64
+    # download failed -version and -load_password as LINUX.X64
+    make_mock_java 11
+    make_arm_pin
+    run bash -c "AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' AU_DOWNLOAD_FOLDER='${WORK_DIR}/dl' \
+        AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' bash '${SCRIPT}' -version 2>&1"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"VCP_CSPU_UNSUPPORTED_ON_LINUX"* ]]
+}
+
+@test "au_run.sh -mode download still validates and names platform and version" {
+    make_mock_java 11
+    make_arm_pin
+    run bash -c "AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' AU_DOWNLOAD_FOLDER='${WORK_DIR}/dl' \
+        AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' \
+        bash '${SCRIPT}' --dry-run -config etc/au_patch.cfg -patch -mode download 2>&1"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"VCP_CSPU_UNSUPPORTED_ON_LINUX"* ]]
+    [[ "${output}" == *"AU_TARGET_VERSION=19 AU_PLATFORM=LINUX.X64"* ]]
+}
+
+@test "au_run.sh -mode download accepts the CSPU pin with AU_PLATFORM=ARM.X64" {
+    make_mock_java 11
+    make_arm_pin
+    run bash -c "AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' AU_DOWNLOAD_FOLDER='${WORK_DIR}/dl' \
+        AU_PLATFORM=ARM.X64 AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' \
+        bash '${SCRIPT}' --dry-run -config etc/au_patch.cfg -patch -mode download 2>&1"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"patch1.patch=RU:19.33,OJVM:19.33,OPATCH,DPBP,CSPU"* ]]
+}
+
+@test "au_run.sh: AU_PATCH inherited from the same pin file gives no caller WARN" {
+    # Regression: au_update_jar.sh / au_keystore.sh read the pin and exported
+    # AU_PATCH; their au_run.sh call then warned "set in caller environment"
+    make_mock_java 11
+    make_arm_pin
+    run bash -c "AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' AU_DOWNLOAD_FOLDER='${WORK_DIR}/dl' \
+        AU_PATCH='RU:19.33,OJVM:19.33,OPATCH,DPBP,CSPU' \
+        _AU_PATCH_PIN_FILE='${WORK_DIR}/dl/au_patch.env' \
+        _AU_PATCH_PIN_VALUE='RU:19.33,OJVM:19.33,OPATCH,DPBP,CSPU' \
+        AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' bash '${SCRIPT}' -version 2>&1"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"set in caller environment"* ]]
+}
+
+@test "au_run.sh: a real caller AU_PATCH still warns about the pin file" {
+    make_mock_java 11
+    make_arm_pin
+    run bash -c "AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' AU_DOWNLOAD_FOLDER='${WORK_DIR}/dl' \
+        AU_PATCH='RU:19.32,OPATCH' AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' \
+        bash '${SCRIPT}' -version 2>&1"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"set in caller environment"* ]]
+}

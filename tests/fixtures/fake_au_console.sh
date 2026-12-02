@@ -10,7 +10,8 @@
 #      FAKE_CONSOLE_MODE - normal (default) | reject (every MOS command is
 #                          rejected) | stuck (prints an unknown prompt) |
 #                          fail (error before any prompt, exit 1) |
-#                          fail_after_pw (error after the keystore password)
+#                          fail_after_pw (error after the keystore password) |
+#                          silent (exit 1 without output)
 # ------------------------------------------------------------------------------
 set -euo pipefail
 
@@ -25,6 +26,10 @@ ask() {
     REPLY="${REPLY%$'\r'}"
     printf '%s|%s\n' "$1" "${REPLY}" >> "${LOG}"
 }
+
+if [[ "${MODE}" == "silent" ]]; then
+    exit 1
+fi
 
 printf 'Processing config file ...\n\n'
 

@@ -5,7 +5,7 @@
 # Name.......: au_run.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.3
+# Version....: v0.6.4
 # Purpose....: Wrapper script to run Oracle AutoUpgrade with proxy, truststore,
 #              config rendering, and env-file support.
 # Notes......: - AUTOUPGRADE_BASE derived from script location (never from env).
@@ -334,11 +334,6 @@ main() {
     au_set_group_defaults
 
     # -------------------------------------------------------------------------
-    # Validate profile AU_PATCH keywords (WP13)
-    # -------------------------------------------------------------------------
-    au_validate_profile
-
-    # -------------------------------------------------------------------------
     # Deprecation WARN for old config file names 
     # -------------------------------------------------------------------------
     if [[ "${RESOLVE_CONFIG}" == true && -n "${CONFIG_FILE}" ]]; then
@@ -358,6 +353,14 @@ main() {
     # -------------------------------------------------------------------------
     local AU_MODE
     AU_MODE="$(parse_mode_from_args)"
+
+    # Validate AU_PATCH keywords (WP13) only where AutoUpgrade reads the patch
+    # list: -version, -load_password and the other modes ignore it, and a pin
+    # file from another platform must not stop them
+    case "${AU_MODE}" in
+        download|create_home|deploy) au_validate_profile ;;
+        *) log_debug "AU_PATCH not validated: -mode '${AU_MODE:-none}' does not use the patch list" ;;
+    esac
 
     # Per-mode mandatory variable checks
     au_check_cfg_mode "${AU_MODE}"

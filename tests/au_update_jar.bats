@@ -362,3 +362,25 @@ EOF
     [ ! -f "${AU_JAR_DIR}/autoupgrade.jar" ]
     [ ! -f "${WORK_DIR}/X" ]
 }
+
+@test "install with a CSPU pin file in the download folder: no ERROR, no caller WARN" {
+    # Regression (oradba-docker build): the -version install check validated
+    # the ARM pin as LINUX.X64 and printed an [ERROR] the run then ignored
+    local fake
+    fake="$(make_fake_au_jar "26.6.260925")"
+    mkdir -p "${WORK_DIR}/dl" "${WORK_DIR}/jdk/bin"
+    chmod 700 "${WORK_DIR}/dl"
+    printf 'AU_PATCH=RU:19.33,OJVM:19.33,OPATCH,DPBP,CSPU\n' > "${WORK_DIR}/dl/au_patch.env"
+    chmod 600 "${WORK_DIR}/dl/au_patch.env"
+    printf '#!/usr/bin/env bash\nif [[ "$1" == "-version" ]]; then echo "java version \\"11.0.25\\"" >&2; exit 0; fi\necho "build.version 26.6.260925"\n' \
+        > "${WORK_DIR}/jdk/bin/java"
+    chmod 755 "${WORK_DIR}/jdk/bin/java"
+    AU_DOWNLOAD_FOLDER="${WORK_DIR}/dl" AUTOUPGRADE_JAVA_HOME="${WORK_DIR}/jdk" \
+        AUTOUPGRADE_TRUSTSTORE_CANDIDATES=/nonexistent \
+        run bash "${SCRIPT}" --from "${fake}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"VCP_CSPU_UNSUPPORTED_ON_LINUX"* ]]
+    [[ "${output}" != *"set in caller environment"* ]]
+    [[ "${output}" != *"-version returned"* ]]
+    [[ "${output}" == *"build.version 26.6.260925"* ]]
+}
