@@ -19,14 +19,15 @@ See the [lab architecture overview](https://github.com/oehrlis/oradba-labs/blob/
 
 ## Prerequisites
 
-Bash 4.2+, Java 8+, `envsubst` (package `gettext`), `expect` (keystore creation) and `curl`. Details:
+Bash 4.2+, Java 8 or 11, `envsubst` (package `gettext`), `expect` (keystore creation), `unzip`, `zip`
+(create_home) and `curl`. Container builds: [Building in a Container](doc/container-build.md). Details:
 [Installation](doc/installation.md#prerequisites).
 
 ## Quick Start - Standalone
 
 ```bash
 # 1. Unpack anywhere, e.g. /u00/app/oracle/odb_autoupgrade
-tar xzf odb_autoupgrade-0.6.1.tar.gz
+tar xzf odb_autoupgrade-0.6.2.tar.gz
 cd odb_autoupgrade
 
 # 2. Update the AutoUpgrade JAR
@@ -52,7 +53,7 @@ AU_TARGET_HOME=/u00/app/oracle/product/19.32.0.0 \
 ```bash
 # Install into the OraDBA local base
 cd "${ORADBA_LOCAL_BASE}"
-tar xzf odb_autoupgrade-0.6.1.tar.gz
+tar xzf odb_autoupgrade-0.6.2.tar.gz
 
 # OraDBA auto-discovery loads the extension.
 # Optional: enable env/alias hooks in .extension and set

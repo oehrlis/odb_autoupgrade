@@ -107,6 +107,7 @@ The file is shell code sourced with `set -a`. Do not store passwords here; use `
 | `AU_GROUP_OSRACDBA` | `patch1.home_settings.osracdba_group` | `racdba` | create_home without source home |
 | `AU_JAR` | autoupgrade.jar path | `${AUTOUPGRADE_BASE}/jar/autoupgrade.jar` | all |
 | `AU_KEYSTORE_BACKUP` | backup root for keystore archives | `${AU_KEYSTORE}_backup` | au_keystore.sh --backup |
+| `AU_KEYSTORE_TIMEOUT` | seconds to wait for each keystore console prompt | `120` | au_keystore.sh --create, --resave |
 | `AU_PROFILE_DIR` | extra directory searched for profiles before `etc/profiles/` | unset | optional |
 <!-- markdownlint-restore -->
 
@@ -135,8 +136,13 @@ the run before AutoUpgrade starts.
 | `analyze` | no wrapper check; AutoUpgrade validates | - |
 <!-- markdownlint-restore -->
 
-`global.keystore` is rendered only for `-mode download`; create_home and deploy configs carry no keystore entry
-because a copied auto-login keystore fails with TDE104 even in create_home mode.
+`global.keystore` is rendered for `-mode download` and for the keystore console (`-load_password`, no mode);
+create_home and deploy configs carry no keystore entry because a copied auto-login keystore fails with TDE104 even
+in create_home mode.
+
+`patch1.home_settings.*` is dropped for `-mode download` and named in the log: a download creates no home, and
+AutoUpgrade would otherwise check the OS groups against the current user ("The current user is not a member of the
+dba group"). One config and one profile serve download and create_home.
 
 The deprecated 0.5.0 templates `au_download.cfg`, `au_create_home.cfg` and `au_deploy.cfg` are accepted until 1.0
 with a deprecation warning that names `au_patch.cfg`.

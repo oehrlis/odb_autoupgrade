@@ -45,3 +45,22 @@ JAVASHIM
     chmod +x "${java_bin}"
     export AUTOUPGRADE_JAVA_HOME="${WORK_DIR}"
 }
+
+# Function: path_without
+# PATH directory with every command of the current PATH except the named ones
+# (to test a missing prerequisite on a host that has it); needs WORK_DIR
+path_without() {
+    local dir="${WORK_DIR}/path_without" d f name skip
+    mkdir -p "${dir}"
+    local IFS=':'
+    for d in ${PATH}; do
+        [[ -d "${d}" ]] || continue
+        for f in "${d}"/*; do
+            name="${f##*/}"
+            [[ -x "${f}" && ! -e "${dir}/${name}" ]] || continue
+            for skip in "$@"; do [[ "${name}" == "${skip}" ]] && continue 2; done
+            ln -s "${f}" "${dir}/${name}"
+        done
+    done
+    printf '%s\n' "${dir}"
+}

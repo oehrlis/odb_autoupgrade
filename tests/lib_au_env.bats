@@ -6,6 +6,8 @@
 # au_check_cfg_mode).
 # ------------------------------------------------------------------------------
 
+load 'test_helper'
+
 setup() {
     REPO_ROOT="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." && pwd)"
     LIB="${REPO_ROOT}/lib/au_lib.sh"
@@ -248,6 +250,65 @@ teardown() {
     [[ "${output}" == *"global.keystore=${WORK_DIR}/keystore"* ]]
 }
 
+@test "au_render_cfg: global.keystore kept without a mode (-load_password)" {
+    # Regression: au_keystore.sh --create runs -patch -load_password without
+    # -mode; AutoUpgrade requires global.keystore there
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'global.global_log_dir=${AU_LOG_DIR}\nglobal.keystore=${AU_KEYSTORE}\n' > "${cfg}"
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        export AU_LOG_DIR='${WORK_DIR}/logs'
+        export AU_KEYSTORE='${WORK_DIR}/keystore'
+        source '${LIB}'
+        AU_CFG_VARS=(AU_LOG_DIR AU_KEYSTORE)
+        au_render_cfg '${cfg}' '' '${out}' 2>&1
+        echo '---'
+        cat '${out}'
+    "
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"global.keystore=${WORK_DIR}/keystore"* ]]
+    [[ "${output}" != *"dropped"* ]]
+}
+
+@test "au_render_cfg: home_settings dropped for download mode and named" {
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'patch1.patch=${AU_PATCH}\npatch1.home_settings.edition=${AU_EDITION}\npatch1.home_settings.osdba_group=${AU_GROUP_OSDBA}\n' > "${cfg}"
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        export AU_PATCH='RU:19.33'
+        export AU_EDITION='EE'
+        export AU_GROUP_OSDBA='dba'
+        source '${LIB}'
+        AU_CFG_VARS=(AU_PATCH AU_EDITION AU_GROUP_OSDBA)
+        au_render_cfg '${cfg}' 'download' '${out}' 2>&1
+        echo '---'
+        cat '${out}'
+    "
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"dropped: patch1.home_settings.edition - not used by -mode download"* ]]
+    [[ "${output}" == *"dropped: patch1.home_settings.osdba_group - not used by -mode download"* ]]
+    [[ "${output##*---}" == *"patch1.patch=RU:19.33"* ]]
+    [[ "${output##*---}" != *"home_settings"* ]]
+}
+
+@test "au_render_cfg: home_settings kept for create_home mode" {
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'patch1.home_settings.osdba_group=${AU_GROUP_OSDBA}\n' > "${cfg}"
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        export AU_GROUP_OSDBA='dba'
+        source '${LIB}'
+        AU_CFG_VARS=(AU_GROUP_OSDBA)
+        au_render_cfg '${cfg}' 'create_home' '${out}'
+        cat '${out}'
+    "
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"patch1.home_settings.osdba_group=dba"* ]]
+}
+
 @test "au_render_cfg: injection guard rejects newline in variable" {
     local cfg="${WORK_DIR}/test.cfg"
     local out="${WORK_DIR}/rendered.cfg"
@@ -299,6 +360,21 @@ teardown() {
     "
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"AU_TARGET_HOME"* ]]
+}
+
+@test "au_check_cfg_mode: create_home names a missing zip before the run" {
+    # Regression: AutoUpgrade failed in "Validating Utility Availability"
+    local nopath
+    nopath="$(path_without zip)"
+    run env PATH="${nopath}" bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        export AU_TARGET_HOME='/fake' AU_SOURCE_HOME='/fake0'
+        source '${LIB}'
+        au_check_cfg_mode 'create_home' 2>&1
+    "
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"'zip' not found"* ]]
+    [[ "${output}" != *"'unzip' not found"* ]]
 }
 
 @test "au_check_cfg_mode: deploy fails when AU_SID unset" {

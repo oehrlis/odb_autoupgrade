@@ -9,10 +9,13 @@ cannot be installed from - see [Troubleshooting](#troubleshooting).
 ## Prerequisites
 
 - Bash 4.2 or later
-- Java 8 or later for `autoupgrade.jar` (`AUTOUPGRADE_JAVA_HOME`, the `ORACLE_HOME` JDK, or `java` in `PATH`)
+- Java 8 or 11 for `autoupgrade.jar` (`AUTOUPGRADE_JAVA_HOME`, the `ORACLE_HOME` JDK, or `java` in `PATH`);
+  the wrapper refuses other versions (`AUTOUPGRADE_JAVA_SUPPORTED`). On OL 9 install `java-11-openjdk-headless` -
+  a plain `java` package is 17
 - `envsubst` from the `gettext` package for `au_run.sh -config` (renders the config templates). Minimal
   `oraclelinux:9` images lack it: `dnf install -y gettext`
-- `expect` for `au_keystore.sh --create`
+- `expect` for `au_keystore.sh --create` and `--resave`
+- `unzip` for `au_update_jar.sh` (JAR manifest) and create_home, `zip` for create_home (AutoUpgrade checks both)
 - `curl` for JAR updates, connectivity checks and downloads
 - For the extension mode: OraDBA with `oradba_extension.sh` (tested with OraDBA 1.1.1)
 
@@ -22,7 +25,7 @@ cannot be installed from - see [Troubleshooting](#troubleshooting).
 
 ```bash
 oradba_extension.sh add oehrlis/odb_autoupgrade           # latest release
-oradba_extension.sh add oehrlis/odb_autoupgrade@v0.6.1    # specific release
+oradba_extension.sh add oehrlis/odb_autoupgrade@v0.6.2    # specific release
 ```
 
 The installer reads the release through the GitHub API (`api.github.com`) and downloads the asset
@@ -46,7 +49,7 @@ Use this path on hosts without access to `api.github.com`, or when the API rate 
 both release assets on a host with access and copy them over:
 
 ```bash
-VERSION=0.6.1
+VERSION=0.6.2
 BASE_URL="https://github.com/oehrlis/odb_autoupgrade/releases/download/v${VERSION}"
 curl -fLO "${BASE_URL}/odb_autoupgrade-${VERSION}.tar.gz"
 curl -fLO "${BASE_URL}/odb_autoupgrade-${VERSION}.tar.gz.sha256"
@@ -77,8 +80,8 @@ Read the release notes before an update; [Upgrade 0.6.0](upgrade-0.6.0.md) cover
 ```bash
 mkdir -p /u00/app/oracle/local
 cd /u00/app/oracle/local
-sha256sum -c odb_autoupgrade-0.6.1.tar.gz.sha256
-tar xzf odb_autoupgrade-0.6.1.tar.gz
+sha256sum -c odb_autoupgrade-0.6.2.tar.gz.sha256
+tar xzf odb_autoupgrade-0.6.2.tar.gz
 cd odb_autoupgrade
 cp etc/autoupgrade.env.example etc/autoupgrade.env
 chmod go-w etc etc/autoupgrade.env

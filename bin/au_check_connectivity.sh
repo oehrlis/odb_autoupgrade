@@ -6,7 +6,7 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.1
+# Version....: v0.6.2
 # Purpose....: Pre-flight connectivity check for Oracle AutoUpgrade.
 #              Validates that all required Oracle endpoints are reachable
 #              through the configured proxy, TLS inspection is detected,
@@ -447,6 +447,9 @@ au_check_jar() {
     fi
     local version file_date
     version="$(au_jar_version "${JAR_FILE}" 2>/dev/null || true)"
+    if [[ -z "${version}" ]] && ! command -v unzip >/dev/null 2>&1; then
+        version="unknown - unzip not found"
+    fi
     version="${version:-unknown}"
     file_date=$(stat -c '%y' "${JAR_FILE}" 2>/dev/null | cut -d' ' -f1) \
         || file_date=$(stat -f '%Sm' -t '%Y-%m-%d' "${JAR_FILE}" 2>/dev/null) \

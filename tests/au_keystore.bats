@@ -17,8 +17,12 @@ setup() {
     mkdir -p "${WORK_DIR}/bin" "${WORK_DIR}/keystore" "${WORK_DIR}/etc"
     mkdir -p "${WORK_DIR}/jar"
 
-    # Default expect stub so no test depends on the host (CI runners have no
-    # expect); tests that drive expect overwrite it. It fails loudly if called.
+    # Real expect for the console dialog tests (use_real_expect), found before
+    # the stub below shadows it
+    REAL_EXPECT="$(command -v expect || true)"
+
+    # Default expect stub so no test depends on the host; tests that drive
+    # expect overwrite it. It fails loudly if called.
     printf '#!/usr/bin/env bash\necho "expect stub called unexpectedly" >&2\nexit 99\n' > "${WORK_DIR}/bin/expect"
     chmod +x "${WORK_DIR}/bin/expect"
     export PATH="${WORK_DIR}/bin:${PATH}"
@@ -29,7 +33,8 @@ setup() {
         touch "${REPO_ROOT}/jar/autoupgrade.jar"
         _FAKE_JAR_CREATED="${REPO_ROOT}/jar/autoupgrade.jar"
     fi
-    unset AU_KEYSTORE MOS_USER MOS_PASS KS_PASS 2>/dev/null || true
+    unset AU_KEYSTORE MOS_USER MOS_PASS KS_PASS AU_KEYSTORE_TIMEOUT 2>/dev/null || true
+    export FAKE_CONSOLE_LOG="${WORK_DIR}/console.log"
 }
 
 teardown() {
@@ -94,6 +99,28 @@ echo "ARU_SECRET"
 exit 0
 EOF
     chmod +x "${WORK_DIR}/bin/mkstore"
+}
+
+# Replace the expect stub with the real expect; skip (named) when missing
+use_real_expect() {
+    [[ -n "${REAL_EXPECT}" ]] || skip "expect not installed - console dialog not tested"
+    ln -sf "${REAL_EXPECT}" "${WORK_DIR}/bin/expect"
+}
+
+# Copy of the engine whose bin/au_run.sh is the recorded console dialog
+# (tests/fixtures/fake_au_console.sh); prints the path of au_keystore.sh
+make_console_tree() {
+    local tree="${WORK_DIR}/tree"
+    mkdir -p "${tree}/etc" "${tree}/jar"
+    cp -R "${REPO_ROOT}/bin" "${REPO_ROOT}/lib" "${tree}/"
+    cp "${REPO_ROOT}/etc/au_keystore.cfg" "${tree}/etc/"
+    cp "${REPO_ROOT}/tests/fixtures/fake_au_console.sh" "${tree}/bin/au_run.sh"
+    chmod 755 "${tree}/bin/au_run.sh"
+    : > "${FAKE_CONSOLE_LOG}"
+    (umask 077
+     printf 'Mos-Secret-4711\n' > "${WORK_DIR}/mos_pass"
+     printf 'Ks-Secret-0815\n' > "${WORK_DIR}/ks_pass")
+    printf '%s\n' "${tree}/bin/au_keystore.sh"
 }
 
 make_wallet_files() {
@@ -635,4 +662,141 @@ EOF
     mkdir -p "${WORK_DIR}/keystore"
     run bash -c "cd '${WORK_DIR}/keystore' && bash '${SCRIPT}' --backup --workdir /"
     [ "${status}" -ne 0 ]
+}
+
+# ---------------------------------------------------------------------------
+# Console dialog with the real expect (recorded AU 26.7 dialog, fake console)
+# ---------------------------------------------------------------------------
+
+@test "--create answers the recorded console dialog (no ^ anchor, auto-login prompt)" {
+    # Regression: -re {^MOS>} never matched after "...successfully created", and
+    # the auto-login pattern expected [YES] instead of [YES|NO|SHARED] - both
+    # ran into the timeout
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create --workdir "${WORK_DIR}/ks" \
+        --mos-user user@example.com --mos-pass-file "${WORK_DIR}/mos_pass" \
+        --ks-pass-file "${WORK_DIR}/ks_pass" --auto-login SHARED
+    [ "${status}" -eq 0 ]
+    [ -f "${WORK_DIR}/ks/ewallet.p12" ]
+    [ -f "${WORK_DIR}/ks/cwallet.sso" ]
+    local log
+    log="$(cat "${FAKE_CONSOLE_LOG}")"
+    [[ "${log}" == *"ARGS|-config "*" -patch -load_password"* ]]
+    [[ "${log}" == *"Enter password:   |Ks-Secret-0815"* ]]
+    [[ "${log}" == *"Enter password again:   |Ks-Secret-0815"* ]]
+    [[ "${log}" == *"MOS> |add -user user@example.com"* ]]
+    [[ "${log}" == *"Enter your secret/Password:   |Mos-Secret-4711"* ]]
+    [[ "${log}" == *"Re-enter your secret/Password:   |Mos-Secret-4711"* ]]
+    [[ "${log}" == *"MOS> |exit"* ]]
+    [[ "${log}" == *"before exiting [YES|NO] ? |YES"* ]]
+    [[ "${log}" == *"[YES|NO|SHARED]: |SHARED"* ]]
+}
+
+@test "--create -v shows the dialog with every password masked" {
+    # Regression: -v set log_user 1, and the console echo printed both passwords
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create -v --workdir "${WORK_DIR}/ks" \
+        --mos-user user@example.com --mos-pass-file "${WORK_DIR}/mos_pass" \
+        --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"MOS> add -user user@example.com"* ]]
+    [[ "${output}" == *"Enter password:   ********"* ]]
+    [[ "${output}" == *"[YES|NO|SHARED]: YES"* ]]
+    [[ "${output}" != *"Mos-Secret-4711"* ]]
+    [[ "${output}" != *"Ks-Secret-0815"* ]]
+}
+
+@test "--create without -v prints no console dialog" {
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create --workdir "${WORK_DIR}/ks" \
+        --mos-user user@example.com --mos-pass-file "${WORK_DIR}/mos_pass" \
+        --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" != *"MOS>"* ]]
+}
+
+@test "--resave: group mos, save, exit against an existing keystore" {
+    # Regression: an existing keystore opens with group mos active and prompt
+    # "MOS>" - the old dialog sent "group mos" forever
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    make_wallet_files "${WORK_DIR}/ks"
+    AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --resave -v --workdir "${WORK_DIR}/ks" \
+        --ks-pass-file "${WORK_DIR}/ks_pass" --backup-dir "${WORK_DIR}/ksbak"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"Keystore re-saved"* ]]
+    [[ "${output}" != *"Ks-Secret-0815"* ]]
+    local log
+    log="$(cat "${FAKE_CONSOLE_LOG}")"
+    [[ "${log}" == *"MOS> |group mos"*"MOS> |save"*"Enter wallet password:   |Ks-Secret-0815"*"MOS> |exit"* ]]
+    [ "$(grep -c '^MOS> |' "${FAKE_CONSOLE_LOG}")" -eq 3 ]
+}
+
+@test "--resave aborts when the console rejects every command (no loop)" {
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    make_wallet_files "${WORK_DIR}/ks"
+    FAKE_CONSOLE_MODE=reject AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --resave \
+        --workdir "${WORK_DIR}/ks" --ks-pass-file "${WORK_DIR}/ks_pass" --backup-dir "${WORK_DIR}/ksbak"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"dialog off script"* ]]
+}
+
+@test "--create timeout names the unknown prompt (AU_KEYSTORE_TIMEOUT)" {
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    FAKE_CONSOLE_MODE=stuck AU_KEYSTORE_TIMEOUT=2 run bash "${ks_script}" --create \
+        --workdir "${WORK_DIR}/ks" --mos-user user@example.com \
+        --mos-pass-file "${WORK_DIR}/mos_pass" --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"timed out after 2s during keystore creation"* ]]
+    [[ "${output}" == *"Unexpected question from a newer console"* ]]
+}
+
+@test "AU_KEYSTORE_TIMEOUT must be a positive integer" {
+    AU_KEYSTORE_TIMEOUT=abc run bash "${SCRIPT}" --create --workdir "${WORK_DIR}/keystore" \
+        --mos-user user@example.com
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"AU_KEYSTORE_TIMEOUT must be a positive integer"* ]]
+}
+
+# ---------------------------------------------------------------------------
+# --check --allow-unverified
+# ---------------------------------------------------------------------------
+
+@test "--check --allow-unverified exits 0 when only the key pair is unverified" {
+    make_wallet_files "${WORK_DIR}/keystore"
+    run bash "${SCRIPT}" --check --allow-unverified --workdir "${WORK_DIR}/keystore"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"mkstore not available"* ]]
+    [[ "${output}" == *"accepted (--allow-unverified)"* ]]
+}
+
+@test "--check --allow-unverified keeps exit 1 on a hard failure" {
+    make_wallet_files "${WORK_DIR}/keystore"
+    chmod 644 "${WORK_DIR}/keystore/ewallet.p12"
+    run bash "${SCRIPT}" --check --allow-unverified --workdir "${WORK_DIR}/keystore"
+    [ "${status}" -eq 1 ]
+}
+
+@test "--check exit 2 prints no error stack trace" {
+    make_wallet_files "${WORK_DIR}/keystore"
+    run bash "${SCRIPT}" --check --workdir "${WORK_DIR}/keystore"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" != *"Stack trace"* ]]
+}
+
+@test "--allow-unverified is refused outside --check" {
+    run bash "${SCRIPT}" --backup --allow-unverified --workdir "${WORK_DIR}/keystore"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"applies to --check only"* ]]
 }

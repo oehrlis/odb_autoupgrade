@@ -57,6 +57,7 @@ error that lists every directory searched.
 | `19.32` | `RU:19.32,OPATCH,OJVM:19.32,DPBP,MRP` | Pinned release with the latest MRP at download time |
 | `cputest-example` | `RU:19.32,OPATCH,OJVM:19.32,DPBP,JDK,MRP` | CPU-test example; monthly patch by keyword, MOS patch number as header record |
 | `21c-cspu` | `RU:21.3,OPATCH,CSPU` | 21c with CSPU; replace the RU version before use |
+| `19.33-arm` | `RU:19.33,OPATCH,OJVM:19.33,DPBP,CSPU` | Linux aarch64 (`ARM.X64`), CSPU instead of MRP, no gold image; see [Building in a Container](container-build.md#arm-linux-aarch64) |
 <!-- markdownlint-restore -->
 
 ## Keyword Rules
@@ -68,8 +69,9 @@ same message key:
   (`VCP_INVALID_RU_OJVM_MISMATCH`).
 - `MRP`, `DPBP` and `CSPU` take no version (`PATCH_FORMAT_FAIL`). Plain patch numbers (ARU IDs) are accepted.
 - `RECOMMENDED` combined with a versioned `RU:x.y` is rejected. Use `RECOMMENDED:<x.y>` or an explicit list.
-- `CSPU` is rejected on Linux for 19c and 23ai (`VCP_CSPU_UNSUPPORTED_ON_LINUX`). It is valid for 19c and 23ai
-  on non-Linux platforms and for 21c on all platforms.
+- `CSPU` is rejected on Linux x86-64 for 19c and 23ai (`VCP_CSPU_UNSUPPORTED_ON_LINUX`). It is valid for 19c and
+  23ai on other platforms - including Linux aarch64 (`ARM.X64`, downloaded 2026-12-02) - and for 21c on all
+  platforms.
 - On 21c, `MRP`, `OJVM` and `DPBP` are not supported (`VCP_MRP_UNSUPPORTED_ON_21`, `VCP_INVALID_PATCH_APPLY`).
 - `MRP` exists for 19c from RU 19.17 and is Linux x86-64 only.
 

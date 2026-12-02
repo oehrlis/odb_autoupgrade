@@ -649,7 +649,10 @@ au_check_cfg_vars() {
 #           key trimmed of whitespace before comparison.
 #           non-comment, non-blank lines without '=' -> die with line number.
 #           envsubst must be on PATH; temp file cleaned up on RETURN.
-#           global.keystore: rendered only for mode == 'download' (exact match).
+#           global.keystore: dropped only for another -mode (create_home,
+#           deploy, ...); kept for download and without a mode (-load_password).
+#           *.home_settings.*: dropped for -mode download (no home is created,
+#           AutoUpgrade would still check the OS groups of the user).
 #           Dropped keys named via log_info (expected, not a warning).
 # ------------------------------------------------------------------------------
 au_render_cfg() {
@@ -704,9 +707,17 @@ au_render_cfg() {
         _val_tpl="${_trim#*=}"
         _val_tpl="${_val_tpl#"${_val_tpl%%[![:space:]]*}"}"
 
-        # global.keystore: rendered only for -mode download (exact lowercase)
-        if [[ "${_key}" == "global.keystore" && "${_mode}" != "download" ]]; then
-            _dropped+=("${_key} (AU_KEYSTORE) - rendered only for -mode download")
+        # global.keystore: needed by -mode download and by -load_password (no
+        # mode); dropped for every other mode (exact lowercase)
+        if [[ "${_key}" == "global.keystore" && -n "${_mode}" && "${_mode}" != "download" ]]; then
+            _dropped+=("${_key} (AU_KEYSTORE) - not used by -mode ${_mode}")
+            continue
+        fi
+
+        # home_settings: download creates no home; AutoUpgrade would still check
+        # the OS groups (osdba_group, ...) against the current user
+        if [[ "${_mode}" == "download" && "${_key}" == *.home_settings.* ]]; then
+            _dropped+=("${_key} - not used by -mode download")
             continue
         fi
 
@@ -745,7 +756,7 @@ au_render_cfg() {
 
     # Report dropped keys (named, log_info per coordinator edit)
     if [[ "${#_dropped[@]}" -gt 0 ]]; then
-        log_info "Config rendering: dropped ${#_dropped[@]} key(s) with empty value:"
+        log_info "Config rendering: dropped ${#_dropped[@]} key(s):"
         local _d
         for _d in "${_dropped[@]}"; do
             log_info "  dropped: ${_d}"
@@ -787,6 +798,15 @@ au_check_cfg_mode() {
                     _fail=true
                 fi
             fi
+            # AutoUpgrade checks both in "Validating Utility Availability"; name
+            # them before the run instead of after the JVM start
+            local _tool
+            for _tool in zip unzip; do
+                if ! command -v "${_tool}" >/dev/null 2>&1; then
+                    log_error "Mode create_home: '${_tool}' not found - install it (yum/dnf/apt install ${_tool})"
+                    _fail=true
+                fi
+            done
             ;;
         deploy)
             local _req

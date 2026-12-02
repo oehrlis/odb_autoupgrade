@@ -6,7 +6,7 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.1
+# Version....: v0.6.2
 # Purpose....: Download or install autoupgrade.jar; compare versions; refuse
 #              downgrade unless --force; keep N versioned backups; warn when
 #              keystore files are older than the new JAR build date.
@@ -45,7 +45,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 LIB_DIR="${SCRIPT_DIR}/../lib"
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 readonly SCRIPT_NAME
-: "${SCRIPT_VERSION:=0.6.1}"
+: "${SCRIPT_VERSION:=0.6.2}"
 
 SCRIPT_BASE="$(dirname "${SCRIPT_DIR}")"
 if [[ -n "${AUTOUPGRADE_BASE:-}" && "${AUTOUPGRADE_BASE}" != "${SCRIPT_BASE}" ]]; then
@@ -279,6 +279,10 @@ parse_args() {
 # Purpose.: Resolve source URL/file; check file existence for --from FILE.
 # ------------------------------------------------------------------------------
 validate_inputs() {
+    # unzip reads the JAR manifest; without it every JAR looks invalid
+    command -v unzip >/dev/null 2>&1 \
+        || die "unzip not found - required to read the JAR manifest (install unzip: yum/dnf/apt install unzip)"
+
     if [[ -n "${FROM_FILE}" ]]; then
         case "${FROM_FILE}" in
             https://*|http://*)
@@ -389,8 +393,14 @@ do_work() {
         local AU_RUN="${SCRIPT_DIR}/au_run.sh"
         if [[ -x "${AU_RUN}" ]]; then
             log_info "Verifying install..."
-            "${AU_RUN}" -version 2>&1 | head -5 || \
-                log_warn "au_run.sh -version returned non-zero; JAR may need compatible Java."
+            # Capture first, then print: "| head -5" under pipefail made the
+            # writer die of SIGPIPE and reported a false non-zero exit
+            local ver_out ver_rc=0
+            ver_out="$("${AU_RUN}" -version 2>&1)" || ver_rc=$?
+            head -n 5 <<< "${ver_out}"
+            if (( ver_rc != 0 )); then
+                log_warn "au_run.sh -version returned ${ver_rc}; JAR may need compatible Java."
+            fi
         fi
     fi
 

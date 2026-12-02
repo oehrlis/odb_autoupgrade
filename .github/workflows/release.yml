@@ -30,7 +30,7 @@ jobs:
       - name: Install tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck bats
+          sudo apt-get install -y shellcheck bats expect zip unzip
           npm install -g markdownlint-cli
 
       - name: Determine version
