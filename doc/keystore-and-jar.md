@@ -17,10 +17,16 @@ bin/au_keystore.sh --create \
   --auto-login YES
 ```
 
-The create flow opens the AutoUpgrade keystore console (`-patch -load_password`), runs `group mos`,
-`add -user <user>`, `save`, and answers the `KSM_AUTO_LOGIN_PROMPT` with the `--auto-login` value. This creates
-the MOS credential entries `ARU_MAP` / `ARU_SECRET` and the key pair `PKEY1` / `PKEY2`. The key pair is required
-for Oracle gold image downloads (`AU_GOLD_IMAGE=YES`).
+The create flow opens the AutoUpgrade keystore console (`-patch -load_password`), sets the keystore password,
+runs `add -user <user>` with the MOS password and `exit`, answers the save question with `YES` and the
+`KSM_AUTO_LOGIN_PROMPT` with the `--auto-login` value. This creates the MOS credential entries `ARU_MAP` /
+`ARU_SECRET` and the key pair `PKEY1` / `PKEY2`. The key pair is required for Oracle gold image downloads
+(`AU_GOLD_IMAGE=YES`).
+
+The dialog runs through `expect` in a pty and needs no TTY - see [Building in a Container](container-build.md).
+`-v` shows the console dialog with every password replaced by `********` (the console echoes typed input, so the
+raw output is never logged). `AU_KEYSTORE_TIMEOUT` (default 120 seconds) is the wait per prompt; a timeout names
+the last console output. Recorded against AutoUpgrade 26.7.2.261111.
 
 Device flow (`add -no_password`) is not offered because it creates no key pair, making gold image downloads fail.
 
@@ -54,9 +60,15 @@ Checks performed:
 bin/au_keystore.sh --check
 ```
 
+Exit codes: 0 all checks pass, 1 one or more failures, 2 warnings only - typically the key pair is unverified
+because neither `mkstore` nor `orapki` is available (a host or builder without an Oracle Home).
+`--allow-unverified` turns exactly this case into exit 0 and keeps the WARN; failures still exit 1.
+
 ### Re-save
 
-`--resave` backs up the keystore, then opens the console and runs `group mos`, `save`. Re-saving recreates a
+`--resave` backs up the keystore, then opens the console and runs `group mos`, `save` (asks for the keystore
+password) and `exit`. An existing keystore opens with group `mos` already active and the prompt stays `MOS>`.
+Re-saving recreates a
 missing key pair, increments the sequence number, and removes the CSI entry. The keystore password is asked
 interactively or via `--ks-pass-file`.
 

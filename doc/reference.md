@@ -82,8 +82,12 @@ MOS keystore management.
 Operations (default: --create): --create, --check, --resave, --backup
 Keystore options: --workdir DIR, --cfg PATH, --mos-user, --mos-pass-file,
                   --ks-pass-file, --auto-login YES|SHARED|NO, --force, --yes,
-                  --backup-dir DIR, --keep N, --insecure-argv
+                  --backup-dir DIR, --keep N, --insecure-argv,
+                  --allow-unverified (--check: exit 0 instead of 2 when only
+                  PKEY1/PKEY2 is unverified)
 Common: -h, -V, -v, -d, -q, -n
+Environment: AU_KEYSTORE_TIMEOUT (seconds per console prompt, default 120)
+Exit (--check): 0 ok, 1 failures, 2 warnings only (key pair unverified)
 ```
 
 ### au_check_connectivity.sh

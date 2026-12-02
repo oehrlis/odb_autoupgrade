@@ -8,6 +8,8 @@
 # External commands: curl mocked via PATH stubs.
 # ------------------------------------------------------------------------------
 
+load 'test_helper'
+
 setup() {
     REPO_ROOT="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." && pwd)"
     SCRIPT="${REPO_ROOT}/bin/au_update_jar.sh"
@@ -113,6 +115,50 @@ EOF
     [ -f "${AU_JAR_DIR}/autoupgrade.jar" ]
     # Cleanup: restore original state
     rm -f "${AU_JAR_DIR}/autoupgrade.jar"
+}
+
+@test "--from without unzip names the missing prerequisite" {
+    # Regression: without unzip the manifest read failed silently and the JAR
+    # was reported as "not an AutoUpgrade JAR"
+    local fake nopath
+    fake="$(make_fake_au_jar "26.6.260925")"
+    nopath="$(path_without unzip)"
+    run env PATH="${nopath}" bash "${SCRIPT}" --from "${fake}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"unzip not found"* ]]
+    [[ "${output}" != *"not an AutoUpgrade JAR"* ]]
+    [ ! -f "${AU_JAR_DIR}/autoupgrade.jar" ]
+}
+
+@test "install verify: long -version output gives no false WARN (no SIGPIPE)" {
+    # Regression: "au_run.sh -version | head -5" under pipefail reported a
+    # non-zero exit when the writer was still writing after head quit
+    local fake tree
+    fake="$(make_fake_au_jar "26.6.260925")"
+    tree="${WORK_DIR}/tree"
+    mkdir -p "${tree}"
+    cp -R "${REPO_ROOT}/bin" "${REPO_ROOT}/lib" "${tree}/"
+    printf '#!/usr/bin/env bash\nfor ((i=0; i<200000; i++)); do echo "build.line $i"; done\nexit 0\n' \
+        > "${tree}/bin/au_run.sh"
+    chmod 755 "${tree}/bin/au_run.sh"
+    run bash "${tree}/bin/au_update_jar.sh" --from "${fake}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"build.line 4"* ]]
+    [[ "${output}" != *"build.line 5"* ]]
+    [[ "${output}" != *"returned non-zero"* && "${output}" != *"-version returned"* ]]
+}
+
+@test "install verify: a failing -version still warns with its exit code" {
+    local fake tree
+    fake="$(make_fake_au_jar "26.6.260925")"
+    tree="${WORK_DIR}/tree"
+    mkdir -p "${tree}"
+    cp -R "${REPO_ROOT}/bin" "${REPO_ROOT}/lib" "${tree}/"
+    printf '#!/usr/bin/env bash\necho "Unsupported Java"\nexit 7\n' > "${tree}/bin/au_run.sh"
+    chmod 755 "${tree}/bin/au_run.sh"
+    run bash "${tree}/bin/au_update_jar.sh" --from "${fake}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"au_run.sh -version returned 7"* ]]
 }
 
 @test "--from fails for nonexistent file" {

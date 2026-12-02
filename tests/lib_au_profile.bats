@@ -819,3 +819,19 @@ PROF
     [ "${output}" = "0" ]
     grep -q '^# Record\.*: MOS MRP' "${p}"
 }
+
+@test "shipped 19.33-arm: ARM.X64, CSPU instead of MRP, no gold image" {
+    local p="${REPO_ROOT}/etc/profiles/19.33-arm.profile"
+    install -m 600 "${p}" "${WORK_DIR}/19.33-arm.profile"
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        source '${LIB}'
+        au_apply_profile '${WORK_DIR}/19.33-arm.profile'
+        au_validate_profile 2>&1
+        echo \"PLATFORM=\${AU_PLATFORM} GOLD=\${AU_GOLD_IMAGE} PATCH=\${AU_PATCH}\"
+    "
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"PLATFORM=ARM.X64 GOLD=NO"* ]]
+    [[ "${output}" == *"CSPU"* ]]
+    [[ "${output}" != *"MRP"* ]]
+}

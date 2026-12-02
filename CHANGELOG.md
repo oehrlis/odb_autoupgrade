@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.6.2 - 2026-12-02
+
+### Added
+
+- `doc/container-build.md` - building an Oracle Home in a container image build: prerequisites (Java 8/11,
+  `gettext`, `expect`, `unzip`, `zip`), paths, keystore from build secrets in a `tmpfs`, keystore and download in
+  one `RUN`, a fresh log directory per run, ARM base release and Oracle Linux 8 for 19c ARM
+- Profile `19.33-arm` for Linux aarch64 (`ARM.X64`): `RU:19.33,OPATCH,OJVM:19.33,DPBP,CSPU`, no MRP, no gold
+  image
+- `au_keystore.sh --check --allow-unverified`: exit 0 instead of 2 when only the key pair is unverified (no
+  `mkstore`, e.g. a builder without an Oracle Home); the WARN stays, failures still exit 1
+- `AU_KEYSTORE_TIMEOUT` - seconds to wait for each keystore console prompt (default 120); a timeout names the last
+  console output
+- `au_run.sh -mode create_home` names a missing `zip` or `unzip` before the run (AutoUpgrade checks both)
+
+### Fixed
+
+- `au_keystore.sh --create` failed: `global.keystore` was dropped for `-load_password` (no `-mode`), AutoUpgrade
+  stopped with "global.keystore configuration parameter is required". It is now dropped only for other modes
+- `au_keystore.sh --create` and `--resave` ran into the 120 s timeout: the `MOS>` pattern was anchored with `^`
+  (expect anchors at the start of the unmatched buffer) and the auto-login pattern expected `[YES]` instead of
+  `[YES|NO|SHARED]`
+- `au_keystore.sh --resave` looped on `group mos`: an existing keystore opens with group `mos` active and the
+  prompt stays `MOS>`. The dialog is now `group mos`, `save`, `exit`; a prompt seen more often than the dialog needs
+  aborts the run
+- Security: `au_keystore.sh -v` could print the MOS and keystore passwords, because the console echoes typed input.
+  `-v` now shows the dialog with every password masked
+- `-mode download` checked the OS groups of `home_settings` against the current user ("not a member of the dba
+  group"): `patch1.home_settings.*` is dropped for download and named in the log
+- `au_update_jar.sh` without `unzip` reported "not an AutoUpgrade JAR"; it now stops with "unzip not found".
+  `au_check_connectivity.sh` and `au_keystore.sh --check` name the missing `unzip` instead of skipping silently
+- `au_update_jar.sh` warned "au_run.sh -version returned non-zero" after a good install: `| head -5` under
+  `pipefail` killed the writer with SIGPIPE
+- `au_keystore.sh --check` printed an ERROR stack trace for exit code 2 (warnings only)
+- `doc/installation.md` and `README.md` named "Java 8 or later"; the wrapper accepts Java 8 and 11
+
+### Changed
+
+- CI installs `expect`, `zip` and `unzip`; the keystore console tests run the real `expect` against the dialog
+  recorded with AutoUpgrade 26.7.2.261111 (`tests/fixtures/fake_au_console.sh`)
+
 ## 0.6.1 - 2026-10-14
 
 ### Added

@@ -6,7 +6,7 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.1
+# Version....: v0.6.2
 # Purpose....: JAR manifest helpers, keystore state/check/backup, patches_info
 #              access, log scanning, SHA-256 and file stat helpers.
 #              Provides: au_jar_version, au_version_compare,
@@ -297,6 +297,9 @@ au_keystore_check() {
         local jar_version jar_build_date ks_epoch ks_mtime
         ks_mtime=""
         jar_version="$(au_jar_version "${jar_file}" 2>/dev/null || true)"
+        if [[ -z "${jar_version}" ]] && ! command -v unzip >/dev/null 2>&1; then
+            log_warn "unzip not found; keystore age vs JAR build date not checked"
+        fi
         if [[ "${jar_version}" =~ ^[0-9]+\.[0-9]+\.([0-9]{6})$ ]]; then
             jar_build_date="${BASH_REMATCH[1]}"
             # Portable mtime: GNU stat -c %Y, BSD stat -f %m; then format via date

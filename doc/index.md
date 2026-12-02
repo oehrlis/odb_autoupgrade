@@ -1,7 +1,7 @@
 # odb_autoupgrade Documentation
 
 Current version: see [`../VERSION`](../VERSION) | [Changelog](../CHANGELOG.md)
-Latest release: [v0.6.1](release_notes/v0.6.1.md)
+Latest release: [v0.6.2](release_notes/v0.6.2.md)
 
 Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 
@@ -15,6 +15,7 @@ Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 - [Log Cleanup](log-cleanup.md) - safe cleanup of AutoUpgrade global_log_dir
 - [Proxy and Truststore](proxy-and-truststore.md) - TLS inspection, proxy config, endpoint discovery
 - [Network Endpoints](network-endpoints.md) - host table for network teams, connectivity check, request template
+- [Building in a Container](container-build.md) - image builds without TTY, keystore from build secrets, ARM
 
 ## Reference
 
@@ -31,6 +32,8 @@ Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 
 ## Release Notes
 
+- [v0.6.2](release_notes/v0.6.2.md) - container builds: keystore console fixes, masked `-v`, download
+  without `home_settings`, ARM profile, container build guide
 - [v0.6.1](release_notes/v0.6.1.md) - fixes: `--groups-standard`, dry-run config output, profile keywords;
   installation guide, network endpoint table
 - [v0.6.0](release_notes/v0.6.0.md) - Phase 2 consolidation: profiles, unified template, keystore lifecycle,

@@ -6,7 +6,7 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.1
+# Version....: v0.6.2
 # Purpose....: Manage the AutoUpgrade MOS keystore: create, check, re-save, and
 #              back up the ewallet.p12 / cwallet.sso wallet pair.
 # Notes......: Operations:
@@ -30,6 +30,9 @@
 #                  SHARED = portable auto-login (WARN emitted when chosen)
 #                  NO     = no auto-login; password required each time
 #              - --yes required when overwriting existing wallet (--force).
+#              - -v shows the console dialog with every password masked; the
+#                AutoUpgrade console echoes the input, so expect never logs
+#                raw output (log_user 0) and prints the masked buffer itself.
 # Reference..: https://github.com/oehrlis/odb_autoupgrade
 # License....: Apache License Version 2.0
 # ------------------------------------------------------------------------------
@@ -40,6 +43,8 @@
 # 2026.10.09 oehrli - WP6: --check, --resave, --backup, etc/au_keystore.cfg
 # 2026.10.09 oehrli - port onto foundation: source au_lib.sh, log_*/die from
 #                     common.sh, main "$@" structure per bin/template.sh
+# 2026.12.02 oehrli - console prompt patterns (MOS>, auto-login), masked -v
+#                     output, AU_KEYSTORE_TIMEOUT, --check --allow-unverified
 # ------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -52,7 +57,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 LIB_DIR="${SCRIPT_DIR}/../lib"
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 readonly SCRIPT_NAME
-: "${SCRIPT_VERSION:=0.6.1}"
+: "${SCRIPT_VERSION:=0.6.2}"
 
 SCRIPT_BASE="$(dirname "${SCRIPT_DIR}")"
 if [[ -n "${AUTOUPGRADE_BASE:-}" && "${AUTOUPGRADE_BASE}" != "${SCRIPT_BASE}" ]]; then
@@ -82,6 +87,8 @@ AUTO_LOGIN="YES"                            # --auto-login YES|SHARED|NO
 INSECURE_ARGV="false"                       # --insecure-argv to allow pass on argv
 YES="false"                                 # --yes for non-interactive overwrite
 BACKUP_ROOT=""                              # --backup-dir <dir>
+ALLOW_UNVERIFIED="false"                    # --allow-unverified (--check)
+KS_TIMEOUT="${AU_KEYSTORE_TIMEOUT:-120}"    # seconds per console prompt
 DRY_RUN="false"                             # --dry-run (parse_common_opts)
 
 # =============================================================================
@@ -123,9 +130,15 @@ Keystore options:
   --force                  Overwrite existing wallet (--create)
   --yes                    Skip confirmation when overwriting with --force
   --backup-dir DIR         Custom backup root (default: <workdir>_backup)
+  --allow-unverified       --check: exit 0 instead of 2 when only the key pair
+                           PKEY1/PKEY2 is unverified (no mkstore, e.g. a
+                           container build); the WARN stays
   --insecure-argv          Allow --mos-pass / --ks-pass (visible in ps)
   --mos-pass PASS          MOS password on argv (requires --insecure-argv)
   --ks-pass PASS           Keystore password on argv (requires --insecure-argv)
+
+Environment:
+  AU_KEYSTORE_TIMEOUT      Seconds to wait for each console prompt (default 120)
 
 Password precedence (highest first):
   1. --mos-pass-file / --ks-pass-file
@@ -197,6 +210,58 @@ confirm_overwrite() {
 }
 
 # ------------------------------------------------------------------------------
+# Function: expect_prelude
+# Purpose.: Print the Tcl prelude shared by --create and --resave: timeout,
+#           masking procs and the timeout diagnostics.
+# Notes...: log_user stays 0 - the AutoUpgrade console echoes typed input, so
+#           raw logging would print passwords. With -v, show prints each
+#           matched buffer with every registered secret replaced.
+# ------------------------------------------------------------------------------
+expect_prelude() {
+    cat <<'EXPECTEOF'
+    set timeout $env(EXPECT_TIMEOUT)
+    log_user 0
+    set verbose $env(EXP_LOG_USER)
+    set secrets {}
+
+    proc mask {text} {
+        global secrets
+        foreach s $secrets {
+            if {$s ne ""} { set text [string map [list $s "********"] $text] }
+        }
+        return $text
+    }
+    proc show {} {
+        global verbose expect_out
+        if {$verbose && [info exists expect_out(buffer)]} {
+            send_user -- [mask $expect_out(buffer)]
+        }
+    }
+    # A console prompt answered more often than the dialog needs means the
+    # dialog went off script (e.g. a command the console rejects); stop
+    # instead of looping until the timeout.
+    set prompts 0
+    proc next_prompt {limit} {
+        global prompts
+        incr prompts
+        if {$prompts > $limit} {
+            puts stderr "ERROR: console prompt MOS> seen $prompts times - dialog off script, aborting"
+            exit 1
+        }
+    }
+    proc timed_out {what} {
+        global timeout
+        # expect inside a proc sets the proc-local expect_out
+        set tail ""
+        expect -timeout 0 -re {.+} { set tail [mask $expect_out(buffer)] }
+        puts stderr "ERROR: timed out after ${timeout}s during $what - no known console prompt"
+        puts stderr "ERROR: last console output: $tail"
+        exit 1
+    }
+EXPECTEOF
+}
+
+# ------------------------------------------------------------------------------
 # Function: run_create
 # Purpose.: Drive the expect-based keystore creation flow (--create).
 # ------------------------------------------------------------------------------
@@ -244,10 +309,8 @@ run_create() {
         EXPECT_KS_PASS="${KS_PASS}" \
         EXPECT_AUTO_LOGIN="${AUTO_LOGIN}" \
         EXP_LOG_USER="${exp_log_user}" \
-        expect <<'EXPECTEOF'
-    set timeout 120
-    log_user $env(EXP_LOG_USER)
-
+        EXPECT_TIMEOUT="${KS_TIMEOUT}" \
+        expect < <(expect_prelude; cat <<'EXPECTEOF'
     set au_run    $env(EXPECT_AU_RUN)
     set cfg       $env(EXPECT_AU_CFG)
     set user      $env(EXPECT_MOS_USER)
@@ -258,16 +321,27 @@ run_create() {
     unset env(EXPECT_MOS_PASS)
     unset env(EXPECT_KS_PASS)
 
+    # longer secret first, so a password contained in the other is masked whole
+    if {[string length $pass] >= [string length $kspass]} {
+        set secrets [list $pass $kspass]
+    } else {
+        set secrets [list $kspass $pass]
+    }
+
     set user_added 0
 
     spawn bash $au_run -config $cfg -patch -load_password
 
+    # No ^ anchor: expect anchors ^ at the start of the unmatched buffer, and the
+    # prompts follow other output ("... keystore was successfully created").
     expect {
-        "Enter password:"         { send -- "$kspass\r"; exp_continue }
-        "Enter password again:"   { send -- "$kspass\r"; exp_continue }
-        "Enter wallet password:"  { send -- "$kspass\r"; exp_continue }
+        "Enter password:"         { show; send -- "$kspass\r"; exp_continue }
+        "Enter password again:"   { show; send -- "$kspass\r"; exp_continue }
+        "Enter wallet password:"  { show; send -- "$kspass\r"; exp_continue }
 
-        -re {^MOS>\s*$} {
+        -re {MOS>\s*$} {
+            show
+            next_prompt 2
             if { $user_added == 0 } {
                 send -- "add -user $user\r"
                 set user_added 1
@@ -277,28 +351,30 @@ run_create() {
             exp_continue
         }
 
-        "Enter your secret/Password:"    { send -- "$pass\r"; exp_continue }
-        "Re-enter your secret/Password:" { send -- "$pass\r"; exp_continue }
+        "Enter your secret/Password:"    { show; send -- "$pass\r"; exp_continue }
+        "Re-enter your secret/Password:" { show; send -- "$pass\r"; exp_continue }
 
         -re {Save the AutoUpgrade Patching keystore before exiting.*} {
-            send -- "YES\r"; exp_continue
+            show; send -- "YES\r"; exp_continue
         }
 
-        -re {Select auto-login mode.*\[(YES|NO|SHARED)\].*} {
-            send -- "$autologin\r"; exp_continue
+        -re {Select auto-login mode.*\[YES\|NO\|SHARED\]} {
+            show; send -- "$autologin\r"; exp_continue
         }
 
         -re {Convert the AutoUpgrade Patching keystore to auto-login.*} {
-            send -- "YES\r"; exp_continue
+            show; send -- "YES\r"; exp_continue
         }
 
         eof {
+            show
             catch wait result
             exit [lindex $result 3]
         }
-        timeout { puts "ERROR: timed out during keystore creation"; exit 1 }
+        timeout { timed_out "keystore creation" }
     }
 EXPECTEOF
+        )
     )
 
     [[ -f "${ewallet}" ]] || die "Keystore creation finished but ewallet.p12 not found in ${WORKDIR}"
@@ -313,7 +389,15 @@ EXPECTEOF
 # ------------------------------------------------------------------------------
 run_check() {
     local jar_file="${SCRIPT_BASE}/jar/autoupgrade.jar"
-    au_keystore_check "${WORKDIR}" "${jar_file}"
+    local rc=0
+    au_keystore_check "${WORKDIR}" "${jar_file}" || rc=$?
+    if (( rc == 2 )) && [[ "${ALLOW_UNVERIFIED}" == "true" ]]; then
+        log_warn "Key pair PKEY1/PKEY2 unverified - accepted (--allow-unverified), exit 0 instead of 2"
+        rc=0
+    fi
+    # exit, not return: a non-zero return would fire the ERR trap and print a
+    # stack trace for what is a check result (1 = failures, 2 = warnings only)
+    exit "${rc}"
 }
 
 # ------------------------------------------------------------------------------
@@ -351,10 +435,8 @@ run_resave() {
         EXPECT_KS_PASS="${KS_PASS}" \
         EXPECT_AUTO_LOGIN="${AUTO_LOGIN}" \
         EXP_LOG_USER="${exp_log_user}" \
-        expect <<'EXPECTEOF'
-    set timeout 120
-    log_user $env(EXP_LOG_USER)
-
+        EXPECT_TIMEOUT="${KS_TIMEOUT}" \
+        expect < <(expect_prelude; cat <<'EXPECTEOF'
     set au_run    $env(EXPECT_AU_RUN)
     set cfg       $env(EXPECT_AU_CFG)
     set kspass    $env(EXPECT_KS_PASS)
@@ -362,40 +444,53 @@ run_resave() {
 
     unset env(EXPECT_KS_PASS)
 
+    set secrets [list $kspass]
+
     spawn bash $au_run -config $cfg -patch -load_password
 
+    # No ^ anchor (see run_create). An existing keystore opens with group mos
+    # already active and the prompt stays "MOS>" (AU 26.7): select the group
+    # (no-op if active), save (writes PKEY1/PKEY2), exit. "MOS mos>" covers
+    # consoles that show the group in the prompt.
+    set step 0
     expect {
-        "Enter password:"         { send -- "$kspass\r"; exp_continue }
-        "Enter password again:"   { send -- "$kspass\r"; exp_continue }
-        "Enter wallet password:"  { send -- "$kspass\r"; exp_continue }
+        "Enter password:"         { show; send -- "$kspass\r"; exp_continue }
+        "Enter password again:"   { show; send -- "$kspass\r"; exp_continue }
+        "Enter wallet password:"  { show; send -- "$kspass\r"; exp_continue }
 
-        -re {^MOS>\s*$} {
-            send -- "group mos\r"; exp_continue
-        }
-
-        -re {^MOS mos>\s*$} {
-            send -- "save\r"; exp_continue
+        -re {MOS( mos)?>\s*$} {
+            show
+            next_prompt 3
+            switch -- $step {
+                0       { send -- "group mos\r" }
+                1       { send -- "save\r" }
+                default { send -- "exit\r" }
+            }
+            incr step
+            exp_continue
         }
 
         -re {Save the AutoUpgrade Patching keystore before exiting.*} {
-            send -- "YES\r"; exp_continue
+            show; send -- "YES\r"; exp_continue
         }
 
-        -re {Select auto-login mode.*\[(YES|NO|SHARED)\].*} {
-            send -- "$autologin\r"; exp_continue
+        -re {Select auto-login mode.*\[YES\|NO\|SHARED\]} {
+            show; send -- "$autologin\r"; exp_continue
         }
 
         -re {Convert the AutoUpgrade Patching keystore to auto-login.*} {
-            send -- "YES\r"; exp_continue
+            show; send -- "YES\r"; exp_continue
         }
 
         eof {
+            show
             catch wait result
             exit [lindex $result 3]
         }
-        timeout { puts "ERROR: timed out during keystore re-save"; exit 1 }
+        timeout { timed_out "keystore re-save" }
     }
 EXPECTEOF
+        )
     )
 
     log_info "Keystore re-saved in ${WORKDIR}"
@@ -441,6 +536,7 @@ parse_args() {
             --mos-pass-file) check_pass_file "$2" "--mos-pass-file"; MOS_PASS="$(trimnl "$2")"; shift 2 ;;
             --ks-pass-file)  check_pass_file "$2" "--ks-pass-file";  KS_PASS="$(trimnl "$2")"; shift 2 ;;
             --backup-dir)    BACKUP_ROOT="$2"; shift 2 ;;
+            --allow-unverified) ALLOW_UNVERIFIED="true"; shift ;;
             --mos-pass)      _arg_mos_pass="$2"; shift 2 ;;
             --ks-pass)       _arg_ks_pass="$2"; shift 2 ;;
             --auto-login)
@@ -492,6 +588,12 @@ validate_inputs() {
     case "${WORKDIR##*/}" in
         ""|.|..) die "WORKDIR must name a keystore directory, not ${WORKDIR}" ;;
     esac
+
+    [[ "${KS_TIMEOUT}" =~ ^[1-9][0-9]*$ ]] \
+        || die "AU_KEYSTORE_TIMEOUT must be a positive integer (seconds), got: ${KS_TIMEOUT}"
+    if [[ "${ALLOW_UNVERIFIED}" == "true" && "${OPERATION}" != "check" ]]; then
+        die "--allow-unverified applies to --check only"
+    fi
 
     # --check and --backup do not need au_run.sh or expect
     if [[ "${OPERATION}" == "check" || "${OPERATION}" == "backup" ]]; then
