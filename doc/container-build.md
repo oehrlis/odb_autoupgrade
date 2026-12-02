@@ -93,6 +93,12 @@ and `create_home` without changes.
 `global.keystore` is rendered for `-mode download` and for the keystore console (`-load_password`, no mode), and
 dropped for `create_home` and `deploy`.
 
+The pin file `au_patch.env` in the download folder carries `AU_PATCH` only. With a cached download folder from an
+ARM run, a later `create_home` without `--profile` validates `CSPU` against the default `LINUX.X64` and stops with
+`VCP_CSPU_UNSUPPORTED_ON_LINUX`: pass the same `--profile` (or `AU_PLATFORM` and `AU_TARGET_VERSION`) to every
+download, create_home and deploy call. Calls without a patch mode (`-version`, the keystore console) do not
+validate the patch list.
+
 ## ARM (Linux aarch64)
 
 The shipped profile `19.33-arm` requests `RU:19.33,OPATCH,OJVM:19.33,DPBP,CSPU` for `AU_PLATFORM=ARM.X64`:

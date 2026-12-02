@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.4 - 2026-12-02
+
+### Fixed
+
+- `au_run.sh` validated `AU_PATCH` on every call: a pin file `au_patch.env` from an `ARM.X64` download (`CSPU`)
+  stopped `-version` (the install check of `au_update_jar.sh`) and the keystore console (`au_keystore.sh --create`)
+  with `VCP_CSPU_UNSUPPORTED_ON_LINUX`, because those calls default to `LINUX.X64`. The patch list is now validated
+  only for `-mode download`, `create_home` and `deploy`
+- A failed `AU_PATCH` validation names the checked `AU_PATCH`, `AU_TARGET_VERSION` and `AU_PLATFORM` and how to set
+  the platform
+- `au_keystore.sh`: a console that fails without any output says "no console output" instead of an empty list
+
+### Changed
+
+- `doc/container-build.md`: the pin file carries `AU_PATCH` only - pass the same `--profile` (or `AU_PLATFORM`,
+  `AU_TARGET_VERSION`) to every download, create_home and deploy call
+
 ## 0.6.3 - 2026-12-02
 
 ### Fixed

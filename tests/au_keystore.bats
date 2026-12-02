@@ -827,3 +827,14 @@ EOF
     [[ "${output}" != *"Ks-Secret-0815"* ]]
     [[ "${output}" != *"Mos-Secret-4711"* ]]
 }
+
+@test "--create without -v says so when the failing console printed nothing" {
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    FAKE_CONSOLE_MODE=silent AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create \
+        --workdir "${WORK_DIR}/ks" --mos-user user@example.com \
+        --mos-pass-file "${WORK_DIR}/mos_pass" --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"exited with 1 - no console output"* ]]
+}
