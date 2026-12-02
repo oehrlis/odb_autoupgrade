@@ -66,6 +66,8 @@ See the [lab architecture overview](https://github.com/oehrlis/oradba-labs/blob/
    `odb_autoupgrade-<version>.tar.gz` and `.sha256`
 5. Verify the published asset: download both, `sha256sum -c`, `tar -tvzf` shows 755/644 and 0/0,
    `oradba_extension.sh add oehrlis/odb_autoupgrade@v<version>` installs and `validate` passes
+6. Report the checksum from the published `.sha256` asset, never from a local `dist/` build - the local tarball
+   differs (v0.6.1: a consumer pinned the local sum, the asset had another one)
 
 ## Quick Reference
 
