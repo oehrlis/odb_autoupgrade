@@ -6,7 +6,7 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.2
+# Version....: v0.6.3
 # Purpose....: Manage the AutoUpgrade MOS keystore: create, check, re-save, and
 #              back up the ewallet.p12 / cwallet.sso wallet pair.
 # Notes......: Operations:
@@ -30,6 +30,8 @@
 #                  SHARED = portable auto-login (WARN emitted when chosen)
 #                  NO     = no auto-login; password required each time
 #              - --yes required when overwriting existing wallet (--force).
+#              - Without -v a failing console prints its last 20 output lines
+#                (passwords masked) to stderr.
 #              - -v shows the console dialog with every password masked; the
 #                AutoUpgrade console echoes the input, so expect never logs
 #                raw output (log_user 0) and prints the masked buffer itself.
@@ -45,6 +47,7 @@
 #                     common.sh, main "$@" structure per bin/template.sh
 # 2026.12.02 oehrli - console prompt patterns (MOS>, auto-login), masked -v
 #                     output, AU_KEYSTORE_TIMEOUT, --check --allow-unverified
+# 2026.12.02 oehrli - failing console without -v prints its masked last output
 # ------------------------------------------------------------------------------
 
 set -euo pipefail
@@ -57,7 +60,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 LIB_DIR="${SCRIPT_DIR}/../lib"
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
 readonly SCRIPT_NAME
-: "${SCRIPT_VERSION:=0.6.2}"
+: "${SCRIPT_VERSION:=0.6.3}"
 
 SCRIPT_BASE="$(dirname "${SCRIPT_DIR}")"
 if [[ -n "${AUTOUPGRADE_BASE:-}" && "${AUTOUPGRADE_BASE}" != "${SCRIPT_BASE}" ]]; then
@@ -231,11 +234,27 @@ expect_prelude() {
         }
         return $text
     }
+    # transcript: masked console output, kept to name the cause when the
+    # console fails without -v (au_run.sh errors would be swallowed otherwise)
+    set transcript ""
     proc show {} {
-        global verbose expect_out
-        if {$verbose && [info exists expect_out(buffer)]} {
-            send_user -- [mask $expect_out(buffer)]
+        global verbose expect_out transcript
+        if {![info exists expect_out(buffer)]} { return }
+        set text [mask $expect_out(buffer)]
+        append transcript $text
+        if {$verbose} { send_user -- $text }
+    }
+    proc finish {} {
+        global verbose transcript
+        catch wait result
+        set rc [lindex $result 3]
+        if {$rc != 0 && !$verbose} {
+            puts stderr "ERROR: keystore console exited with $rc - last output:"
+            foreach line [lrange [split [string trimright $transcript] "\n"] end-19 end] {
+                puts stderr "  [string trimright $line "\r"]"
+            }
         }
+        exit $rc
     }
     # A console prompt answered more often than the dialog needs means the
     # dialog went off script (e.g. a command the console rejects); stop
@@ -366,11 +385,7 @@ run_create() {
             show; send -- "YES\r"; exp_continue
         }
 
-        eof {
-            show
-            catch wait result
-            exit [lindex $result 3]
-        }
+        eof { show; finish }
         timeout { timed_out "keystore creation" }
     }
 EXPECTEOF
@@ -482,11 +497,7 @@ run_resave() {
             show; send -- "YES\r"; exp_continue
         }
 
-        eof {
-            show
-            catch wait result
-            exit [lindex $result 3]
-        }
+        eof { show; finish }
         timeout { timed_out "keystore re-save" }
     }
 EXPECTEOF

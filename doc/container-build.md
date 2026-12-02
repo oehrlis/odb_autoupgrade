@@ -66,6 +66,8 @@ with 1. A fresh `--create` always writes the key pair.
 
 - `-v` shows the console dialog; every MOS and keystore password is replaced by `********`. The console echoes
   typed input, so the raw output is never logged
+- Without `-v`, a console that exits non-zero prints its last 20 output lines to stderr, passwords masked - for
+  example "AutoUpgrade JAR not found" from `au_run.sh`
 - `AU_KEYSTORE_TIMEOUT` (seconds, default 120) is the wait per console prompt. On a timeout the error names the
   last console output, so a changed prompt of a newer AutoUpgrade is visible in the build log
 - A prompt answered more often than the dialog needs (for example a command the console rejects) aborts the run

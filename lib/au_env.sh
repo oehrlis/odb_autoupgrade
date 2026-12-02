@@ -5,7 +5,7 @@
 # Module.....: au_env.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.2
+# Version....: v0.6.3
 # Purpose....: Configuration precedence , defaults, config rendering ,
 #              pin file parsing, env file loading with security checks.
 # License....: Apache License Version 2.0

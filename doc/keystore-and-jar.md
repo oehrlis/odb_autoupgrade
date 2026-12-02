@@ -25,8 +25,9 @@ runs `add -user <user>` with the MOS password and `exit`, answers the save quest
 
 The dialog runs through `expect` in a pty and needs no TTY - see [Building in a Container](container-build.md).
 `-v` shows the console dialog with every password replaced by `********` (the console echoes typed input, so the
-raw output is never logged). `AU_KEYSTORE_TIMEOUT` (default 120 seconds) is the wait per prompt; a timeout names
-the last console output. Recorded against AutoUpgrade 26.7.2.261111.
+raw output is never logged). Without `-v`, a failing console prints its last 20 output lines (masked) to stderr.
+`AU_KEYSTORE_TIMEOUT` (default 120 seconds) is the wait per prompt; a timeout names the last console output.
+Recorded against AutoUpgrade 26.7.2.261111.
 
 Device flow (`add -no_password`) is not offered because it creates no key pair, making gold image downloads fail.
 

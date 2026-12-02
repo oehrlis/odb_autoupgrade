@@ -800,3 +800,30 @@ EOF
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"applies to --check only"* ]]
 }
+
+@test "--create without -v names the console error (au_run.sh failure)" {
+    # Regression: log_user 0 swallowed every au_run.sh error without -v; only
+    # the ERR trap line of au_keystore.sh was left
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    FAKE_CONSOLE_MODE=fail AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create \
+        --workdir "${WORK_DIR}/ks" --mos-user user@example.com \
+        --mos-pass-file "${WORK_DIR}/mos_pass" --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"keystore console exited with 1"* ]]
+    [[ "${output}" == *"AutoUpgrade JAR not found at /nowhere/jar/autoupgrade.jar"* ]]
+}
+
+@test "--create without -v: error tail after a password is masked" {
+    use_real_expect
+    local ks_script
+    ks_script="$(make_console_tree)"
+    FAKE_CONSOLE_MODE=fail_after_pw AU_KEYSTORE_TIMEOUT=10 run bash "${ks_script}" --create \
+        --workdir "${WORK_DIR}/ks" --mos-user user@example.com \
+        --mos-pass-file "${WORK_DIR}/mos_pass" --ks-pass-file "${WORK_DIR}/ks_pass"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"password does not meet the policy"* ]]
+    [[ "${output}" != *"Ks-Secret-0815"* ]]
+    [[ "${output}" != *"Mos-Secret-4711"* ]]
+}
