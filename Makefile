@@ -125,7 +125,7 @@ lint-sh: lint-shell ## Alias for lint-shell
 lint-markdown: ## Lint Markdown files with markdownlint
 	@echo -e "$(COLOR_BLUE)Linting Markdown files...$(COLOR_RESET)"
 	@if [ -n "$(MARKDOWNLINT)" ]; then \
-		$(MARKDOWNLINT) --config .markdownlint.yaml '**/*.md' --ignore node_modules --ignore dist --ignore build --ignore CHANGELOG.md --ignore 'doc/release_notes/**' || exit 1; \
+		$(MARKDOWNLINT) --config .markdownlint.yaml '**/*.md' --ignore node_modules --ignore dist --ignore build --ignore CHANGELOG.md --ignore 'doc/release_notes/**' --ignore 'tasks/**' --ignore 'ref/**' || exit 1; \
 		echo -e "$(COLOR_GREEN)✓ Markdown files passed linting$(COLOR_RESET)"; \
 	else \
 		echo -e "$(COLOR_YELLOW)Warning: markdownlint not found. Install with: npm install -g markdownlint-cli$(COLOR_RESET)"; \

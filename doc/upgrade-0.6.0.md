@@ -1,6 +1,6 @@
 # Migration Guide: 0.5.0 to 0.6.0
 
-Migration steps when upgrading from 0.5.0 or from the legacy `autoupgrade` repository layout.
+Migration steps when upgrading from 0.5.0 or from the legacy layout (before 0.5.0).
 
 ## Script Renames
 
@@ -45,7 +45,7 @@ in the old templates must now come from `autoupgrade.env`, a profile, or the cal
 
 ## Removed Legacy Files
 
-The following files from the legacy `autoupgrade` repository and the 0.5.0 copies are removed in 0.6.0:
+The following legacy files and the 0.5.0 copies are removed in 0.6.0:
 
 - `etc/download_RU19.20.cfg` through `etc/download_RU19.29*.cfg` (14 files) - replaced by profiles
 - `etc/download_patch.cfg`, `etc/download_test.cfg` - one-off use, replaced by `AU_PATCH` in au_patch.cfg
@@ -107,7 +107,7 @@ they are empty:
 
 ## Migration from Legacy Layout
 
-If migrating from the legacy `autoupgrade` repository (before 0.5.0):
+If migrating from the legacy layout (before 0.5.0):
 
 1. The download configs (`download_RU19.*.cfg`) used the deprecated `folder` key and a second `ARM.x64` block.
    Replace them with `au_patch.cfg` and the `AU_PLATFORM` variable.
