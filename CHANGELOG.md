@@ -9,6 +9,9 @@
   `make lint-markdown` skips `tasks/` and `ref/`
 - `CLAUDE.md`, `doc/design.md`, `doc/installation.md` and `doc/upgrade-0.6.0.md` no longer name the private
   predecessor repository
+- The markdownlint hook moves from the tracked `.claude/settings.json` to the local `.claude/settings.local.json`;
+  `.claude/hooks/markdownlint-fix.sh` stays in the repository
+- `doc/design.md` drops the interim private image build repository from the repository map and the migration order
 
 ### Removed
 

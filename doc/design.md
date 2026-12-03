@@ -727,7 +727,6 @@ between them. The table and the rules below define one owner per concern.
 | `oradba` | environment and toolbox | env framework, DB lifecycle templates (dbca, sqlnet), homes registry, conventions page | Ansible, AutoUpgrade calls |
 | `oradba-ansible` (new) | the only Ansible code | collection `oradba.automation`: roles and playbooks for OS prerequisites, users and groups, engine install, keystore, download, home create, home switch, DB lifecycle, rollback | shell copies of engine logic, site data |
 | `oci-labs` | lab glue | Terraform, inventory, lab scenarios that call collection playbooks, reports contract | Oracle roles (move to the collection) |
-| `oracle-database-docker-legacy` (private) | image build glue | Dockerfiles, build stages, entrypoint; calls the engine standalone | own `au_*.sh` copies, Ansible |
 | `cpu-patch-tests` (private) | test catalogue and reports | monthly patch profiles, CVE content, reports | engine or role copies |
 | `oradba_init`, `docker` | legacy | frozen; retired after the docker migration | new features |
 <!-- markdownlint-restore -->
@@ -834,10 +833,8 @@ dependent work starts. WP13-WP16 were added by the revision of 2026-10-09; WP0-W
      checksum, F11 group creation, F12/F13 checks, Data Guard order, rollback playbook.
   3. `oci-labs`: migrate `db19_engineering` to collection roles; the earlier lab decision not to use odb_autoupgrade is
      reopened.
-  4. `oracle-database-docker-legacy`: rebuild the image build on the engine standalone and drop its own `au_*.sh`;
-     depends on 0.6.0 only.
-  5. `cpu-patch-tests`: monthly profiles in the profile format, run through the engine or the collection.
-  6. `oradba_init`, `docker`: freeze after the docker migration, archive later.
+  4. `cpu-patch-tests`: monthly profiles in the profile format, run through the engine or the collection.
+  5. `oradba_init`, `docker`: freeze after the docker migration, archive later.
 - **Phase 4 (docs)**: network endpoint table for network teams, troubleshooting, migration guide from the legacy layout.
 - **Phase 5 (retire legacy)**: full-history secret scan of the legacy repository, reference sweep,
   archive, then delete after explicit confirmation.
