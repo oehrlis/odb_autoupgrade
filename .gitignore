@@ -16,7 +16,7 @@ node_modules/
 
 # Local working material - never commit
 ref/
-tasks/
+tasks
 
 # AutoUpgrade runtime data - never commit (credentials, binaries, logs)
 etc/autoupgrade.env
@@ -35,3 +35,9 @@ patches/*
 *.lck
 .autoupgrade/
 etc/*.env
+# worknotes: private, not in the public repo (aitk repo worknotes)
+CLAUDE.local.md
+.claude/aitk.toml
+.claude/settings.local.json
+prompts/
+.mcp.json

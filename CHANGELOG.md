@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed
+
+- Local working material leaves the public repository: `tasks/` is a symlink into a private notes checkout,
+  `.claude/aitk.toml`, `CLAUDE.local.md`, `.claude/settings.local.json`, `prompts/` and `.mcp.json` are gitignored;
+  `make lint-markdown` skips `tasks/` and `ref/`
+- `CLAUDE.md`, `doc/design.md`, `doc/installation.md` and `doc/upgrade-0.6.0.md` no longer name the private
+  predecessor repository
+
+### Removed
+
+- `.claude/aitk.toml` from version control - local installation data, rewritten by `aitk init`
+
 ### Fixed
 
 - The Claude Code markdownlint hook in `.claude/settings.json` was a silent no-op: it read

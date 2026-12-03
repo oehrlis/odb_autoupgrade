@@ -41,7 +41,7 @@ Out of scope: database upgrades (AutoUpgrade upgrade mode), Grid Infrastructure 
 
 ## Inventory legacy vs target
 
-Legacy repository: `github.com/oehrlis/autoupgrade` (read-only until Phase 5). Target: this repository at v0.5.0.
+Legacy repository: the private predecessor repository (read-only until Phase 5). Target: this repository at v0.5.0.
 The target already carries 1:1 copies of several legacy files (marked "copied in 0.5.0").
 
 ### Legacy files

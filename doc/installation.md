@@ -3,8 +3,7 @@
 odb_autoupgrade runs standalone or as an OraDBA extension. Both modes use the same release tarball
 `odb_autoupgrade-<version>.tar.gz` from [GitHub Releases](https://github.com/oehrlis/odb_autoupgrade/releases).
 
-The repository is `oehrlis/odb_autoupgrade`. The legacy repository `oehrlis/autoupgrade` is private and
-cannot be installed from - see [Troubleshooting](#troubleshooting).
+The repository is `oehrlis/odb_autoupgrade`; any other name fails - see [Troubleshooting](#troubleshooting).
 
 ## Prerequisites
 
@@ -111,7 +110,7 @@ only when a repository has no release. Typical causes:
 
 | Cause | Check |
 | --- | --- |
-| Wrong repository name, e.g. the private legacy `oehrlis/autoupgrade` | use `oehrlis/odb_autoupgrade` |
+| Wrong repository name (typo, old or renamed repository) | use `oehrlis/odb_autoupgrade` |
 | API rate limit exhausted (60 requests per hour per IP without a token, shared NAT counts once) | `curl -s https://api.github.com/rate_limit` |
 | Proxy or firewall blocks `api.github.com` while `github.com` is allowed | `curl -fsSI https://api.github.com/repos/oehrlis/odb_autoupgrade/releases/latest` |
 

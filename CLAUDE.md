@@ -8,8 +8,7 @@ generation. Runs standalone or as an OraDBA extension (`oradba_extension.sh add 
 Bash 4.2+, no compiled parts. Public repository - no customer data, no MOS credentials, no facts derived from
 decompiling Oracle binaries (cite docs, help output, messages, test runs).
 
-The legacy repository `oehrlis/autoupgrade` (private, MOS wallet leak in its history) was deleted on 2026-12-03;
-nothing is imported from it, and references to it in `doc/` are history.
+Private working context (predecessor repository, customer context) lives in `CLAUDE.local.md` (gitignored).
 
 ## Role in the lab architecture
 
