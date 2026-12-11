@@ -22,6 +22,9 @@
 - The Claude Code markdownlint hook in `.claude/settings.json` was a silent no-op: it read
   `$CLAUDE_TOOL_OUTPUT_PATH`, which Claude Code does not set. `.claude/hooks/markdownlint-fix.sh` reads the file
   path from the hook input on stdin, runs on Write and Edit, and reports remaining findings and missing tools
+- `make version-bump-{patch,minor,major}` fell back to BSD-only `sed -i` with an empty suffix argument, which
+  breaks with GNU sed first in PATH. The `.extension` version is now set with `perl -pi -e`, and a failed update
+  stops the target
 
 ## 0.6.4 - 2026-12-02
 

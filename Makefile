@@ -205,8 +205,7 @@ version-bump-patch: ## Bump patch version (0.0.X)
 	new_patch=$$((patch + 1)); \
 	new_version="$$major.$$minor.$$new_patch"; \
 	echo "$$new_version" > VERSION; \
-	sed -i.bak "s/^version:.*/version: $$new_version/" .extension && rm -f .extension.bak || \
-	sed -i '' "s/^version:.*/version: $$new_version/" .extension; \
+	perl -pi -e "s/^version:.*/version: $$new_version/" .extension || exit 1; \
 	echo -e "$(COLOR_GREEN)✓ Version bumped: $$current → $$new_version$(COLOR_RESET)"; \
 	echo -e "$(COLOR_GREEN)✓ Updated VERSION file and .extension metadata$(COLOR_RESET)"
 
@@ -220,8 +219,7 @@ version-bump-minor: ## Bump minor version (0.X.0)
 	new_minor=$$((minor + 1)); \
 	new_version="$$major.$$new_minor.0"; \
 	echo "$$new_version" > VERSION; \
-	sed -i.bak "s/^version:.*/version: $$new_version/" .extension && rm -f .extension.bak || \
-	sed -i '' "s/^version:.*/version: $$new_version/" .extension; \
+	perl -pi -e "s/^version:.*/version: $$new_version/" .extension || exit 1; \
 	echo -e "$(COLOR_GREEN)✓ Version bumped: $$current → $$new_version$(COLOR_RESET)"; \
 	echo -e "$(COLOR_GREEN)✓ Updated VERSION file and .extension metadata$(COLOR_RESET)"
 
@@ -233,8 +231,7 @@ version-bump-major: ## Bump major version (X.0.0)
 	new_major=$$((major + 1)); \
 	new_version="$$new_major.0.0"; \
 	echo "$$new_version" > VERSION; \
-	sed -i.bak "s/^version:.*/version: $$new_version/" .extension && rm -f .extension.bak || \
-	sed -i '' "s/^version:.*/version: $$new_version/" .extension; \
+	perl -pi -e "s/^version:.*/version: $$new_version/" .extension || exit 1; \
 	echo -e "$(COLOR_GREEN)✓ Version bumped: $$current → $$new_version$(COLOR_RESET)"; \
 	echo -e "$(COLOR_GREEN)✓ Updated VERSION file and .extension metadata$(COLOR_RESET)"
 
