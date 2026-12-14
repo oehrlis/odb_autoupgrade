@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Fixed
+
+- `make lint-shell` is green again with shellcheck 0.12.0: SC2337 (`grep -q` at the end of a pipe under `pipefail`)
+  in `bin/au_gen_config.sh` and `bin/au_home_verify.sh` is fixed with a here-string, behaviour unchanged
+
 ### Changed
 
 - Local working material leaves the public repository: `tasks/` is a symlink into a private notes checkout,

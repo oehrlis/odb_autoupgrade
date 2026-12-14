@@ -338,7 +338,7 @@ _check_group_membership() {
         _grp="${!_var:-}"
         [[ -z "${_grp}" ]] && continue
 
-        if printf ' %s ' "${_user_groups}" | grep -qF " ${_grp} " 2>/dev/null; then
+        if grep -qF " ${_grp} " 2>/dev/null <<< " ${_user_groups} "; then
             log_debug "Group membership OK: ${_grp} (${_var})"
         else
             log_warn "IS_SOURCE_OH_GROUP_FAIL: current user not in group '${_grp}' (${_var})"

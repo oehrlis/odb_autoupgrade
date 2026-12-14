@@ -298,7 +298,7 @@ PYEOF
     local _id
     while IFS= read -r _id; do
         [[ -z "${_id}" ]] && continue
-        if ! printf '%s\n' "${_installed_ids}" | grep -qxF "${_id}" 2>/dev/null; then
+        if ! grep -qxF "${_id}" 2>/dev/null <<< "${_installed_ids}"; then
             _missing+=("${_id}")
         fi
     done <<< "${_expected_ids}"
