@@ -5,7 +5,7 @@
 # Module.....: au_env.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.4
+# Version....: v0.6.5
 # Purpose....: Configuration precedence , defaults, config rendering ,
 #              pin file parsing, env file loading with security checks.
 # License....: Apache License Version 2.0
@@ -417,6 +417,7 @@ au_set_defaults_no_patch() {
     : "${AU_ORACLE_BASE:=}"; export AU_ORACLE_BASE
     : "${AU_INVENTORY_LOCATION:=}"; export AU_INVENTORY_LOCATION
     : "${AU_INVENTORY_GROUP:=}"; export AU_INVENTORY_GROUP
+    : "${AU_RESTORATION:=}"; export AU_RESTORATION
 }
 
 # ------------------------------------------------------------------------------
@@ -725,6 +726,13 @@ au_render_cfg() {
         # the OS groups (osdba_group, ...) against the current user
         if [[ "${_mode}" == "download" && "${_key}" == *.home_settings.* ]]; then
             _dropped+=("${_key} - not used by -mode download")
+            continue
+        fi
+
+        # restoration: only deploy creates a restore point and analyze checks
+        # for it; every other mode (and no mode) gets no restoration key
+        if [[ "${_key}" == *.restoration && "${_mode}" != "deploy" && "${_mode}" != "analyze" ]]; then
+            _dropped+=("${_key} (AU_RESTORATION) - not used by -mode ${_mode:-<none>}")
             continue
         fi
 
@@ -1262,6 +1270,27 @@ au_set_edition_defaults() {
         export AU_EDITION
         log_debug "Edition: no source home; defaulting to EE"
     fi
+}
+
+# ------------------------------------------------------------------------------
+# Function: au_check_restoration
+# Purpose.: Validate AU_RESTORATION and normalise it for AutoUpgrade.
+#           - empty: stays empty, the line is dropped (AutoUpgrade default)
+#           - YES or NO in any case: exported as yes or no
+#           - anything else: die (no silent default for a safety switch)
+# Args....: None (reads AU_RESTORATION from env)
+# Returns.: 0; exports AU_RESTORATION
+# Notes...: Standard Edition 2 has no guaranteed restore point: use NO.
+# ------------------------------------------------------------------------------
+au_check_restoration() {
+    [[ -z "${AU_RESTORATION:-}" ]] && return 0
+    case "${AU_RESTORATION,,}" in
+        yes) AU_RESTORATION="yes" ;;
+        no) AU_RESTORATION="no" ;;
+        *) die "AU_RESTORATION: invalid value '${AU_RESTORATION}' (must be YES or NO)" ;;
+    esac
+    export AU_RESTORATION
+    log_debug "Restoration: ${AU_RESTORATION}"
 }
 
 # ------------------------------------------------------------------------------

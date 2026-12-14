@@ -1,11 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.6.5 - 2026-12-14
+
+### Added
+
+- `AU_RESTORATION` (`YES`/`NO`, any case) renders `patch1.restoration` in `etc/au_patch.cfg` - the guaranteed
+  restore point of `-mode deploy` can be switched off. Needed for Standard Edition 2, which has no Flashback
+  Database. Empty keeps the AutoUpgrade default; the key is rendered for `deploy` and `analyze` only and dropped
+  (named) for other modes; any other value stops the run (`au_check_restoration`)
 
 ### Fixed
 
 - `make lint-shell` is green again with shellcheck 0.12.0: SC2337 (`grep -q` at the end of a pipe under `pipefail`)
   in `bin/au_gen_config.sh` and `bin/au_home_verify.sh` is fixed with a here-string, behaviour unchanged
+- The Claude Code markdownlint hook in `.claude/settings.json` was a silent no-op: it read
+  `$CLAUDE_TOOL_OUTPUT_PATH`, which Claude Code does not set. `.claude/hooks/markdownlint-fix.sh` reads the file
+  path from the hook input on stdin, runs on Write and Edit, and reports remaining findings and missing tools
+- `make version-bump-{patch,minor,major}` fell back to BSD-only `sed -i` with an empty suffix argument, which
+  breaks with GNU sed first in PATH. The `.extension` version is now set with `perl -pi -e`, and a failed update
+  stops the target
 
 ### Changed
 
@@ -21,15 +34,6 @@
 ### Removed
 
 - `.claude/aitk.toml` from version control - local installation data, rewritten by `aitk init`
-
-### Fixed
-
-- The Claude Code markdownlint hook in `.claude/settings.json` was a silent no-op: it read
-  `$CLAUDE_TOOL_OUTPUT_PATH`, which Claude Code does not set. `.claude/hooks/markdownlint-fix.sh` reads the file
-  path from the hook input on stdin, runs on Write and Edit, and reports remaining findings and missing tools
-- `make version-bump-{patch,minor,major}` fell back to BSD-only `sed -i` with an empty suffix argument, which
-  breaks with GNU sed first in PATH. The `.extension` version is now set with `perl -pi -e`, and a failed update
-  stops the target
 
 ## 0.6.4 - 2026-12-02
 

@@ -309,6 +309,108 @@ teardown() {
     [[ "${output}" == *"patch1.home_settings.osdba_group=dba"* ]]
 }
 
+@test "au_render_cfg: restoration kept for deploy and analyze" {
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'patch1.sid=${AU_SID}\npatch1.restoration=${AU_RESTORATION}\n' > "${cfg}"
+    local mode
+    for mode in deploy analyze; do
+        run bash -c "
+            export AUTOUPGRADE_BASE='${WORK_DIR}'
+            export AU_SID='DB01' AU_RESTORATION='no'
+            source '${LIB}'
+            AU_CFG_VARS=(AU_SID AU_RESTORATION)
+            au_render_cfg '${cfg}' '${mode}' '${out}'
+            cat '${out}'
+        "
+        [ "${status}" -eq 0 ]
+        [[ "${output}" == *"patch1.restoration=no"* ]]
+    done
+}
+
+@test "au_render_cfg: restoration dropped for create_home, download and no mode" {
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'patch1.sid=${AU_SID}\npatch1.restoration=${AU_RESTORATION}\n' > "${cfg}"
+    local mode
+    for mode in create_home download ''; do
+        run bash -c "
+            export AUTOUPGRADE_BASE='${WORK_DIR}'
+            export AU_SID='DB01' AU_RESTORATION='no'
+            source '${LIB}'
+            AU_CFG_VARS=(AU_SID AU_RESTORATION)
+            au_render_cfg '${cfg}' '${mode}' '${out}' 2>&1
+            echo '---'
+            cat '${out}'
+        "
+        [ "${status}" -eq 0 ]
+        [[ "${output}" == *"dropped: patch1.restoration (AU_RESTORATION) - not used by -mode"* ]]
+        [[ "${output##*---}" != *"restoration"* ]]
+    done
+}
+
+@test "au_render_cfg: empty restoration dropped for deploy (AutoUpgrade default)" {
+    local cfg="${WORK_DIR}/test.cfg"
+    local out="${WORK_DIR}/rendered.cfg"
+    printf 'patch1.sid=${AU_SID}\npatch1.restoration=${AU_RESTORATION}\n' > "${cfg}"
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        export AU_SID='DB01' AU_RESTORATION=''
+        source '${LIB}'
+        AU_CFG_VARS=(AU_SID AU_RESTORATION)
+        au_render_cfg '${cfg}' 'deploy' '${out}' 2>&1
+        echo '---'
+        cat '${out}'
+    "
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"dropped: patch1.restoration (AU_RESTORATION) - empty after expansion"* ]]
+    [[ "${output##*---}" != *"restoration"* ]]
+}
+
+@test "au_check_restoration: YES/no in any case normalised to yes/no" {
+    local val exp
+    for val in YES yes Yes NO no No; do
+        exp="${val,,}"
+        run bash -c "
+            export AUTOUPGRADE_BASE='${WORK_DIR}'
+            source '${LIB}'
+            export AU_RESTORATION='${val}'
+            au_check_restoration
+            echo \"R=\${AU_RESTORATION}\"
+        " 2>&1
+        [ "${status}" -eq 0 ]
+        [[ "${output}" == *"R=${exp}"* ]]
+    done
+}
+
+@test "au_check_restoration: empty stays empty" {
+    run bash -c "
+        export AUTOUPGRADE_BASE='${WORK_DIR}'
+        source '${LIB}'
+        export AU_RESTORATION=''
+        au_check_restoration
+        echo \"R=[\${AU_RESTORATION}]\"
+    " 2>&1
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *"R=[]"* ]]
+}
+
+@test "au_check_restoration: invalid value -> exit 1, no silent default" {
+    local val
+    for val in TRUE 1 off maybe; do
+        run bash -c "
+            export AUTOUPGRADE_BASE='${WORK_DIR}'
+            source '${LIB}'
+            export AU_RESTORATION='${val}'
+            au_check_restoration
+            echo REACHED
+        " 2>&1
+        [ "${status}" -ne 0 ]
+        [[ "${output}" == *"AU_RESTORATION: invalid value '${val}'"* ]]
+        [[ "${output}" != *"REACHED"* ]]
+    done
+}
+
 @test "au_render_cfg: injection guard rejects newline in variable" {
     local cfg="${WORK_DIR}/test.cfg"
     local out="${WORK_DIR}/rendered.cfg"

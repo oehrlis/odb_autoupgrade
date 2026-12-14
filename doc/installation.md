@@ -24,7 +24,7 @@ The repository is `oehrlis/odb_autoupgrade`; any other name fails - see [Trouble
 
 ```bash
 oradba_extension.sh add oehrlis/odb_autoupgrade           # latest release
-oradba_extension.sh add oehrlis/odb_autoupgrade@v0.6.4    # specific release
+oradba_extension.sh add oehrlis/odb_autoupgrade@v0.6.5    # specific release
 ```
 
 The installer reads the release through the GitHub API (`api.github.com`) and downloads the asset
@@ -48,7 +48,7 @@ Use this path on hosts without access to `api.github.com`, or when the API rate 
 both release assets on a host with access and copy them over:
 
 ```bash
-VERSION=0.6.4
+VERSION=0.6.5
 BASE_URL="https://github.com/oehrlis/odb_autoupgrade/releases/download/v${VERSION}"
 curl -fLO "${BASE_URL}/odb_autoupgrade-${VERSION}.tar.gz"
 curl -fLO "${BASE_URL}/odb_autoupgrade-${VERSION}.tar.gz.sha256"
@@ -79,8 +79,8 @@ Read the release notes before an update; [Upgrade 0.6.0](upgrade-0.6.0.md) cover
 ```bash
 mkdir -p /u00/app/oracle/local
 cd /u00/app/oracle/local
-sha256sum -c odb_autoupgrade-0.6.4.tar.gz.sha256
-tar xzf odb_autoupgrade-0.6.4.tar.gz
+sha256sum -c odb_autoupgrade-0.6.5.tar.gz.sha256
+tar xzf odb_autoupgrade-0.6.5.tar.gz
 cd odb_autoupgrade
 cp etc/autoupgrade.env.example etc/autoupgrade.env
 chmod go-w etc etc/autoupgrade.env
