@@ -95,6 +95,7 @@ The file is shell code sourced with `set -a`. Do not store passwords here; use `
 | `AU_SOURCE_HOME` | `patch1.source_home` | empty (optional) | deploy (required), create_home (optional) |
 | `AU_TARGET_HOME` | `patch1.target_home` | empty | create_home (required), deploy (required) |
 | `AU_SID` | `patch1.sid` | empty | deploy (required) |
+| `AU_RESTORATION` | `patch1.restoration` | empty (AutoUpgrade default: restore point) | deploy, analyze (optional; `YES` or `NO`, any case; `NO` for Standard Edition 2) |
 | `AU_EDITION` | `patch1.home_settings.edition` | `EE` when no source home; derived from source home otherwise | create_home without source home |
 | `AU_ORACLE_BASE` | `patch1.home_settings.oracle_base` | empty | create_home without source home |
 | `AU_INVENTORY_LOCATION` | `patch1.home_settings.inventory_location` | from `/etc/oraInst.loc` | create_home without source home |
@@ -132,9 +133,14 @@ the run before AutoUpgrade starts.
 | --- | --- | --- |
 | `download` | `AU_PATCH`, `AU_PLATFORM`, `AU_TARGET_VERSION`, `AU_LOG_DIR`, `AU_DOWNLOAD_FOLDER`, `AU_KEYSTORE` | `AU_SOURCE_HOME` (must exist when set), `AU_GOLD_IMAGE` |
 | `create_home` | `AU_TARGET_HOME`; also either `AU_SOURCE_HOME` or all of: `AU_ORACLE_BASE`, `AU_EDITION`, groups, inventory, target version | `AU_SOURCE_HOME`, `AU_EDITION`, `AU_ORACLE_BASE`, `AU_INVENTORY_LOCATION`, `AU_INVENTORY_GROUP`, `AU_GROUP_*` |
-| `deploy` | `AU_SID`, `AU_SOURCE_HOME`, `AU_TARGET_HOME` | all `AU_GROUP_*`, `AU_EDITION`, inventory |
-| `analyze` | no wrapper check; AutoUpgrade validates | - |
+| `deploy` | `AU_SID`, `AU_SOURCE_HOME`, `AU_TARGET_HOME` | all `AU_GROUP_*`, `AU_EDITION`, inventory, `AU_RESTORATION` |
+| `analyze` | no wrapper check; AutoUpgrade validates | `AU_RESTORATION` |
 <!-- markdownlint-restore -->
+
+`patch1.restoration` is rendered for `-mode deploy` and `-mode analyze` only and dropped (named) for every other
+mode. Standard Edition 2 has no Flashback Database and no guaranteed restore point: set `AU_RESTORATION=NO` there;
+a rollback then goes back to the source home (and datapatch from it) or to a backup. A value other than `YES` or
+`NO` stops the run - there is no silent default for this switch.
 
 `global.keystore` is rendered for `-mode download` and for the keystore console (`-load_password`, no mode);
 create_home and deploy configs carry no keystore entry because a copied auto-login keystore fails with TDE104 even

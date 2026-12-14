@@ -5,7 +5,7 @@
 # Name.......: au_run.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.4
+# Version....: v0.6.5
 # Purpose....: Wrapper script to run Oracle AutoUpgrade with proxy, truststore,
 #              config rendering, and env-file support.
 # Notes......: - AUTOUPGRADE_BASE derived from script location (never from env).
@@ -332,6 +332,7 @@ main() {
     # -------------------------------------------------------------------------
     au_set_edition_defaults
     au_set_group_defaults
+    au_check_restoration
 
     # -------------------------------------------------------------------------
     # Deprecation WARN for old config file names 

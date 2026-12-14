@@ -5,7 +5,7 @@
 # Script.....: au_gen_config.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.4
+# Version....: v0.6.5
 # Purpose....: Generate a per-host create_home config rendered from au_patch.cfg.
 #              With --source-home: AutoUpgrade derives groups/base/edition; the
 #              generator fills target home, SID, folders and reports what AU will
@@ -58,7 +58,7 @@ fi
 # =============================================================================
 
 : "${DRY_RUN:=false}"
-export SCRIPT_VERSION="v0.6.4"
+export SCRIPT_VERSION="v0.6.5"
 
 # Script-specific options
 OPT_RU=""
@@ -478,6 +478,7 @@ do_work() {
     : "${AU_SID:=}"; export AU_SID
     : "${AU_GOLD_IMAGE:=NO}"; export AU_GOLD_IMAGE
     : "${AU_KEYSTORE:=}"; export AU_KEYSTORE
+    : "${AU_RESTORATION:=}"; export AU_RESTORATION
 
     # Populate AU_CFG_VARS from the template
     au_check_cfg_vars "${_cfg_src}"
