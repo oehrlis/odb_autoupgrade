@@ -96,6 +96,7 @@ The file is shell code sourced with `set -a`. Do not store passwords here; use `
 | `AU_TARGET_HOME` | `patch1.target_home` | empty | create_home (required), deploy (required) |
 | `AU_SID` | `patch1.sid` | empty | deploy (required) |
 | `AU_RESTORATION` | `patch1.restoration` | empty (AutoUpgrade default: restore point) | deploy, analyze (optional; `YES` or `NO`, any case; `NO` for Standard Edition 2) |
+| `AU_BINOPT_<OPT>` | `patch1.home_settings.binopt.<opt>` | empty (dropped) | create_home, deploy without source home (optional; `YES` or `NO`, any case; options `ASM DM DNFS JOX OLAP PART RAC RAT SDO UNIAUD`) |
 | `AU_EDITION` | `patch1.home_settings.edition` | `EE` when no source home; derived from source home otherwise | create_home without source home |
 | `AU_ORACLE_BASE` | `patch1.home_settings.oracle_base` | empty | create_home without source home |
 | `AU_INVENTORY_LOCATION` | `patch1.home_settings.inventory_location` | from `/etc/oraInst.loc` | create_home without source home |

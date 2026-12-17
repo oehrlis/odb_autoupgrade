@@ -72,6 +72,8 @@ OPT_GROUPS_STANDARD=false
 OPT_OUTPUT=""
 OPT_FORCE=false
 OPT_SKIP_GROUP_CHECK=false
+OPT_BINOPT_FROM=""
+OPT_BINOPTS=()
 
 # =============================================================================
 # FUNCTIONS
@@ -116,6 +118,10 @@ Options:
   --groups-standard       Use AU_GROUP_* env vars (site config); unset ones
                           default to the preinstall names (dba, oper, ...)
   --skip-group-check      Skip membership check (for dev/test without Oracle groups)
+  --binopt <opt>=<yes|no>  Binary option of the new home, repeatable (asm dm dnfs jox olap part rac
+                          rat sdo uniaud); AU_BINOPT_<OPT> env vars work too. Without --source-home
+                          only; with it the keys are dropped (AutoUpgrade derives them)
+  --binopt-from <home>    Read asm, rac and jox (java) from <home>/rdbms/lib/libknlopt.a; --binopt wins
   --output <file>         Write config to FILE (mode 0600). Implies --force to
                           allow re-generation; use --force explicitly to overwrite.
   --force                 Overwrite existing output file
@@ -198,6 +204,16 @@ parse_args() {
             --force)
                 OPT_FORCE=true
                 shift
+                ;;
+            --binopt)
+                [[ $# -ge 2 ]] || die "--binopt requires <opt>=<yes|no>"
+                OPT_BINOPTS+=("$2")
+                shift 2
+                ;;
+            --binopt-from)
+                [[ $# -ge 2 ]] || die "--binopt-from requires a home path"
+                OPT_BINOPT_FROM="$2"
+                shift 2
                 ;;
             -n | --dry-run)
                 DRY_RUN=true
@@ -351,6 +367,65 @@ _check_group_membership() {
 }
 
 # ------------------------------------------------------------------------------
+# Function: _apply_binopts
+# Purpose.: Set AU_BINOPT_<OPT> from --binopt-from (libknlopt.a of a reference
+#           home) and --binopt <opt>=<yes|no>; the latter wins. Then validate.
+# Returns.: 0; exits on an unknown option name or value
+# Notes...: libknlopt.a lists object modules for asm, rac and java (jox); the
+#           ols module has no home_settings.binopt key and is skipped (named).
+#           With --source-home the keys are dropped by au_render_cfg.
+# ------------------------------------------------------------------------------
+_apply_binopts() {
+    local _line _name _state _spec _opt _val _var
+
+    if [[ -n "${OPT_BINOPT_FROM}" ]]; then
+        [[ -d "${OPT_BINOPT_FROM}" ]] || die "--binopt-from not a directory: ${OPT_BINOPT_FROM}"
+        local _listing
+        _listing="$(au_home_list_binopts "${OPT_BINOPT_FROM}")" \
+            || die "--binopt-from: cannot read binary options of ${OPT_BINOPT_FROM}"
+        while IFS= read -r _line; do
+            _name="${_line%%=*}"
+            _state="${_line#*=}"
+            case "${_name}" in
+                asm | rac) _var="AU_BINOPT_${_name^^}" ;;
+                java) _var="AU_BINOPT_JOX" ;;
+                *)
+                    log_info "binary option '${_name}' of ${OPT_BINOPT_FROM}: no home_settings.binopt key, skipped"
+                    continue
+                    ;;
+            esac
+            [[ "${_state}" == "on" ]] && _val="yes" || _val="no"
+            printf -v "${_var}" '%s' "${_val}"
+            export "${_var?}"
+        done <<< "${_listing}"
+    fi
+
+    for _spec in "${OPT_BINOPTS[@]+"${OPT_BINOPTS[@]}"}"; do
+        _opt="${_spec%%=*}"
+        _val="${_spec#*=}"
+        [[ "${_spec}" == *=* && -n "${_val}" ]] || die "--binopt expects <opt>=<yes|no>, got: ${_spec}"
+        case "${_opt}" in
+            asm | dm | dnfs | jox | olap | part | rac | rat | sdo | uniaud) ;;
+            *) die "--binopt: unknown option '${_opt}' (asm dm dnfs jox olap part rac rat sdo uniaud)" ;;
+        esac
+        _var="AU_BINOPT_${_opt^^}"
+        printf -v "${_var}" '%s' "${_val}"
+        export "${_var?}"
+    done
+
+    au_check_binopts
+
+    if [[ -n "${OPT_SOURCE_HOME}" ]]; then
+        for _var in AU_BINOPT_ASM AU_BINOPT_DM AU_BINOPT_DNFS AU_BINOPT_JOX AU_BINOPT_OLAP \
+                    AU_BINOPT_PART AU_BINOPT_RAC AU_BINOPT_RAT AU_BINOPT_SDO AU_BINOPT_UNIAUD; do
+            if [[ -n "${!_var:-}" ]]; then
+                log_warn "${_var}=${!_var} ignored: with --source-home AutoUpgrade derives the binary options"
+            fi
+        done
+    fi
+}
+
+# ------------------------------------------------------------------------------
 # Function: do_work
 # Purpose.: Main work: derive values, render config, write or print.
 # Returns.: 0 on success; exits on error
@@ -438,6 +513,8 @@ do_work() {
             _check_group_membership
         fi
     fi
+
+    _apply_binopts
 
     # Target home (decision 9)
     local _oracle_base_for_name="${AU_SOURCE_HOME:+}"
