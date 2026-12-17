@@ -5,7 +5,6 @@
 # Module.....: au_logs.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.10
-# Version....: v0.7.0
 # Purpose....: Log-cleanup helper functions for AutoUpgrade wrapper scripts.
 #              Provides: au_logs_validate_dir, au_logs_is_au_running,
 #              au_logs_in_keep_set, au_logs_sorted_job_dirs, au_logs_do_cleanup.
