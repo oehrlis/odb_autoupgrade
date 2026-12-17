@@ -5,7 +5,6 @@
 # Module.....: common.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.5
 # Purpose....: Generic utilities for bash scripts - logging, error handling,
 #              argument parsing helpers. Designed to be reusable across projects.
 #              Ported from odb_datasafe/lib/common.sh v0.19.1 (2026.03.02);
@@ -43,9 +42,21 @@ export LC_COLLATE=C
 : "${SHOW_STACKTRACE:=true}" # Show stack trace on error
 : "${CLEANUP_ON_EXIT:=true}" # Call cleanup function on exit
 
+# Release version: VERSION in the repository root is the single source (build,
+# release check, --version). A missing or empty file gives "unknown".
+_AU_COMMON_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+AU_VERSION="unknown"
+if [[ -r "${_AU_COMMON_DIR}/../VERSION" ]]; then
+    IFS= read -r AU_VERSION < "${_AU_COMMON_DIR}/../VERSION" || true
+    AU_VERSION="${AU_VERSION//[[:space:]]/}"
+    : "${AU_VERSION:=unknown}"
+fi
+
 # Script metadata (set by script, not library)
 : "${SCRIPT_NAME:=$(basename "${BASH_SOURCE[-1]}")}"
-: "${SCRIPT_VERSION:=}"
+AU_VERSION_LABEL="${AU_VERSION}"
+[[ "${AU_VERSION}" == unknown ]] || AU_VERSION_LABEL="v${AU_VERSION}"
+: "${SCRIPT_VERSION:=${AU_VERSION_LABEL}}"
 : "${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[-1]}")" && pwd)}"
 : "${SHOW_USAGE_ON_EMPTY_ARGS:=false}"
 

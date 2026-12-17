@@ -5,7 +5,6 @@
 # Name.......: au_run.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.5
 # Purpose....: Wrapper script to run Oracle AutoUpgrade with proxy, truststore,
 #              config rendering, and env-file support.
 # Notes......: - AUTOUPGRADE_BASE derived from script location (never from env).
@@ -104,6 +103,7 @@ directly to AutoUpgrade; only --help, --dry-run, and -config are intercepted.
 
 Wrapper-only options:
   --help              Show this message and exit (AutoUpgrade uses -help)
+  --version           Show the wrapper version and exit (AutoUpgrade uses -version)
   --dry-run           Print the rendered config (stdout) and the java command
                       line (stderr), secrets masked, and exit 0
   --profile <name>    Select a patch profile by name or path (WP13)
@@ -285,6 +285,10 @@ main() {
         case "$1" in
             --help)
                 show_help
+                ;;
+            --version)
+                echo "${SCRIPT_NAME} ${SCRIPT_VERSION}"
+                exit 0
                 ;;
             --dry-run)
                 DRY_RUN=true
