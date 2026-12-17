@@ -337,6 +337,7 @@ main() {
     au_set_edition_defaults
     au_set_group_defaults
     au_check_restoration
+    au_check_binopts
 
     # -------------------------------------------------------------------------
     # Deprecation WARN for old config file names 

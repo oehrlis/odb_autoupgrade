@@ -29,6 +29,14 @@ AutoUpgrade. Required variables:
 - `AU_EDITION` - `EE` (default when unset) or `SE2`
 - OS groups - see below
 - Inventory - from `/etc/oraInst.loc` or `AU_INVENTORY_LOCATION` + `AU_INVENTORY_GROUP`
+- Binary options (optional) - `AU_BINOPT_<OPT>` = `YES` or `NO` renders `home_settings.binopt.<opt>=yes|no` for
+  `asm`, `dm`, `dnfs`, `jox`, `olap`, `part`, `rac`, `rat`, `sdo` and `uniaud` (key names from the AutoUpgrade patch
+  parameters, [Oracle documentation](https://docs.oracle.com/en/database/oracle/oracle-database/19/upgrd/patch-parameters-autoupgrade-config-file.html)).
+  A home built from a default-linked gold image can fail the deploy analysis with "different set of binary options";
+  set the options the production home has, for example `AU_BINOPT_UNIAUD=YES`. `au_gen_config.sh --binopt uniaud=yes`
+  sets them per call, `--binopt-from <home>` reads `asm`, `rac` and `jox` from a reference home. With a source home
+  AutoUpgrade derives the binary options and the keys are dropped (named in the log). Not yet checked by an
+  AutoUpgrade config validation run, see [Not Yet Verified](#not-yet-verified).
 - Target version - from `AU_TARGET_VERSION` or a versioned `RU:x.y` in `AU_PATCH`
 
 On RHEL/OL 9, a new home must come from a gold image. The 19.3 base release is not supported on OL 9.

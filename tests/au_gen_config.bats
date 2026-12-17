@@ -391,3 +391,83 @@ CONFIGC
     [ "${status}" -ne 0 ]
     [[ "${output}" == *"not in group 'oper'"* ]]
 }
+
+# ---------------------------------------------------------------------------
+# home_settings.binopt.* without a source home (#19)
+# ---------------------------------------------------------------------------
+
+_gen_nosrc() {
+    local _out="$1"; shift
+    run bash "${SCRIPT}" \
+        --ru 19.32 \
+        --oracle-base "${WORK_DIR}/oracle_base" \
+        --edition EE \
+        --groups-standard \
+        --inventory "${WORK_DIR}/oraInventory" --inventory-group oinstall \
+        --output "${_out}" --force "$@" 2>&1
+}
+
+@test "au_gen_config.sh: --binopt renders home_settings.binopt.* lines (#19)" {
+    local _out="${WORK_DIR}/gen_binopt.cfg"
+    _gen_nosrc "${_out}" --binopt uniaud=YES --binopt part=off --binopt rac=on
+    [ "${status}" -eq 0 ]
+    grep -qx 'patch1.home_settings.binopt.uniaud=yes' "${_out}"
+    grep -qx 'patch1.home_settings.binopt.part=no' "${_out}"
+    grep -qx 'patch1.home_settings.binopt.rac=yes' "${_out}"
+    [ "$(grep -c 'binopt.asm' "${_out}" || true)" -eq 0 ]
+}
+
+@test "au_gen_config.sh: AU_BINOPT_UNIAUD from the environment is rendered (#19)" {
+    local _out="${WORK_DIR}/gen_binopt_env.cfg"
+    AU_BINOPT_UNIAUD=no _gen_nosrc "${_out}"
+    [ "${status}" -eq 0 ]
+    grep -qx 'patch1.home_settings.binopt.uniaud=no' "${_out}"
+}
+
+@test "au_gen_config.sh: no binary option given renders no binopt line (#19)" {
+    local _out="${WORK_DIR}/gen_nobinopt.cfg"
+    _gen_nosrc "${_out}"
+    [ "${status}" -eq 0 ]
+    [ "$(grep -c 'binopt' "${_out}" || true)" -eq 0 ]
+}
+
+@test "au_gen_config.sh: --binopt with unknown option or value stops (#19)" {
+    local _out="${WORK_DIR}/gen_binopt_bad.cfg"
+    _gen_nosrc "${_out}" --binopt bogus=yes
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"unknown option 'bogus'"* ]]
+    _gen_nosrc "${_out}" --binopt uniaud=maybe
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *"AU_BINOPT_UNIAUD"* ]]
+    [ ! -f "${_out}" ]
+}
+
+@test "au_gen_config.sh: --binopt-from reads asm, rac, java from libknlopt.a (#19)" {
+    # Stub ar: the member list of a home with ASM and Java linked in, RAC off
+    local _ref="${WORK_DIR}/ref_home"
+    mkdir -p "${_ref}/rdbms/lib"
+    : > "${_ref}/rdbms/lib/libknlopt.a"
+    chmod 755 "${_ref}"
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" kfon.o jox.o kzanang.o\n' > "${STUB_DIR}/ar"
+    chmod +x "${STUB_DIR}/ar"
+    local _out="${WORK_DIR}/gen_binopt_from.cfg"
+    _gen_nosrc "${_out}" --binopt-from "${_ref}" --binopt uniaud=yes --binopt jox=no
+    [ "${status}" -eq 0 ]
+    grep -qx 'patch1.home_settings.binopt.asm=yes' "${_out}"
+    grep -qx 'patch1.home_settings.binopt.rac=no' "${_out}"
+    grep -qx 'patch1.home_settings.binopt.jox=no' "${_out}"
+    grep -qx 'patch1.home_settings.binopt.uniaud=yes' "${_out}"
+}
+
+@test "au_gen_config.sh: with --source-home the binopt keys are dropped and named (#19)" {
+    printf '#!/usr/bin/env bash\necho "%s"\n' "${WORK_DIR}/oracle_base" > "${FAKE_SRC}/bin/orabase"
+    chmod 0755 "${FAKE_SRC}/bin/orabase"
+    touch "${FAKE_SRC}/rdbms/lib/config.c"
+    local _out="${WORK_DIR}/gen_binopt_src.cfg"
+    run bash "${SCRIPT}" --ru 19.32 --source-home "${FAKE_SRC}" --binopt uniaud=yes \
+        --output "${_out}" --force -v 2>&1
+    [ "${status}" -eq 0 ]
+    [ "$(grep -c 'binopt' "${_out}" || true)" -eq 0 ]
+    [[ "${output}" == *"binopt.uniaud"* ]]
+    [[ "${output}" == *"derives binary options from source_home"* ]]
+}

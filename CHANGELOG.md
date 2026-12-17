@@ -4,6 +4,14 @@
 
 ### Added
 
+- `au_gen_config.sh` and `au_run.sh` render `patch1.home_settings.binopt.<opt>` for `asm dm dnfs jox olap part rac rat
+  sdo uniaud` from `AU_BINOPT_<OPT>` (`YES`/`NO` in any case, `ON`/`OFF` accepted, rendered `yes`/`no`), so a gold
+  image home without `source_home` can be relinked with the expected binary options before deploy. `au_gen_config.sh`
+  gets `--binopt <opt>=<yes|no>` (repeatable) and `--binopt-from <home>` (reads `asm`, `rac`, `jox` from
+  `rdbms/lib/libknlopt.a`; `ols` has no key and is skipped, named). With a `source_home` the keys are dropped and
+  named because AutoUpgrade derives them; modes other than `create_home` and `deploy` drop them as well. Any other
+  value stops the run. Key names: AutoUpgrade patch parameters (docs.oracle.com, 19c to 26ai). The rendered config
+  was not run through AutoUpgrade config validation here (#19)
 - `au_check_connectivity.sh` reports every env file level `au_load_config` would read (`etc/autoupgrade.env`,
   `${ORADBA_CONFIG_DIR}/autoupgrade.env`, `AUTOUPGRADE_ENV_FILE`) in a new "Env Files" section: FAIL with the
   `chmod go-w` fix when the file or its directory is group/world-writable (same check as `au_load_config`), FAIL for a

@@ -417,6 +417,16 @@ au_set_defaults_no_patch() {
     : "${AU_INVENTORY_LOCATION:=}"; export AU_INVENTORY_LOCATION
     : "${AU_INVENTORY_GROUP:=}"; export AU_INVENTORY_GROUP
     : "${AU_RESTORATION:=}"; export AU_RESTORATION
+    : "${AU_BINOPT_ASM:=}"; export AU_BINOPT_ASM
+    : "${AU_BINOPT_DM:=}"; export AU_BINOPT_DM
+    : "${AU_BINOPT_DNFS:=}"; export AU_BINOPT_DNFS
+    : "${AU_BINOPT_JOX:=}"; export AU_BINOPT_JOX
+    : "${AU_BINOPT_OLAP:=}"; export AU_BINOPT_OLAP
+    : "${AU_BINOPT_PART:=}"; export AU_BINOPT_PART
+    : "${AU_BINOPT_RAC:=}"; export AU_BINOPT_RAC
+    : "${AU_BINOPT_RAT:=}"; export AU_BINOPT_RAT
+    : "${AU_BINOPT_SDO:=}"; export AU_BINOPT_SDO
+    : "${AU_BINOPT_UNIAUD:=}"; export AU_BINOPT_UNIAUD
 }
 
 # ------------------------------------------------------------------------------
@@ -733,6 +743,19 @@ au_render_cfg() {
         if [[ "${_key}" == *.restoration && "${_mode}" != "deploy" && "${_mode}" != "analyze" ]]; then
             _dropped+=("${_key} (AU_RESTORATION) - not used by -mode ${_mode:-<none>}")
             continue
+        fi
+
+        # binopt: only a home that AutoUpgrade builds without a source home needs
+        # them; with a source_home AutoUpgrade derives the binary options itself
+        if [[ "${_key}" == *.home_settings.binopt.* ]]; then
+            if [[ "${_mode}" != "create_home" && "${_mode}" != "deploy" ]]; then
+                _dropped+=("${_key} - not used by -mode ${_mode:-<none>}")
+                continue
+            fi
+            if [[ -n "${AU_SOURCE_HOME:-}" ]]; then
+                _dropped+=("${_key} - AutoUpgrade derives binary options from source_home")
+                continue
+            fi
         fi
 
         # Expand with restricted envsubst
@@ -1290,6 +1313,36 @@ au_check_restoration() {
     esac
     export AU_RESTORATION
     log_debug "Restoration: ${AU_RESTORATION}"
+}
+
+# ------------------------------------------------------------------------------
+# Function: au_check_binopts
+# Purpose.: Validate the AU_BINOPT_<OPT> variables and normalise them for
+#           AutoUpgrade (home_settings.binopt.<opt>=yes|no).
+#           - empty: stays empty, the line is dropped
+#           - YES|NO|ON|OFF in any case: exported as yes or no
+#           - anything else: die (no silent default)
+# Args....: None (reads AU_BINOPT_* from env)
+# Returns.: 0; exports the normalised AU_BINOPT_*
+# Notes...: Key names: asm dm dnfs jox olap part rac rat sdo uniaud - the
+#           home_settings.binopt.* list of the AutoUpgrade patch parameters
+#           (docs.oracle.com, "Patch Parameters for the AutoUpgrade
+#           Configuration File", 19c to 26ai). The documentation shows =yes.
+# ------------------------------------------------------------------------------
+au_check_binopts() {
+    local _o _var _val
+    for _o in ASM DM DNFS JOX OLAP PART RAC RAT SDO UNIAUD; do
+        _var="AU_BINOPT_${_o}"
+        _val="${!_var:-}"
+        [[ -z "${_val}" ]] && continue
+        case "${_val,,}" in
+            yes | on) printf -v "${_var}" '%s' "yes" ;;
+            no | off) printf -v "${_var}" '%s' "no" ;;
+            *) die "${_var}: invalid value '${_val}' (must be YES or NO)" ;;
+        esac
+        export "${_var?}"
+    done
+    return 0
 }
 
 # ------------------------------------------------------------------------------

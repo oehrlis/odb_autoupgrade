@@ -128,6 +128,7 @@ Usage: au_gen_config.sh --ru <version> [OPTIONS]
 Options: --source-home PATH, --oracle-base PATH, --edition EE|SE2,
          --inventory PATH, --inventory-group GRP,
          --groups-from HOME, --groups-standard, --skip-group-check,
+         --binopt OPT=yes|no (repeatable), --binopt-from HOME,
          --output FILE, --force
 Common: -h, -V, -v, -d, -q, -n
 ```
