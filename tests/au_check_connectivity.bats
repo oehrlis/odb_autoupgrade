@@ -700,3 +700,109 @@ CURLEOF2
     run grep -cE 'jar [0-9]+\.[0-9]+ [A-Z][A-Za-z]+' "${REPO_ROOT}/bin/au_check_connectivity.sh"
     [ "${output}" = "0" ]
 }
+
+# ---------------------------------------------------------------------------
+# Env file levels (issue #18): same rules as au_load_config, reported not fatal
+# ---------------------------------------------------------------------------
+
+# Copy bin/ and lib/ so AUTOUPGRADE_BASE (derived from the script location) is
+# a directory the test owns; sets BASE_COPY.
+make_base_copy() {
+    BASE_COPY="${WORK_DIR}/base"
+    mkdir -p "${BASE_COPY}/etc" "${BASE_COPY}/jar"
+    cp -R "${REPO_ROOT}/bin" "${REPO_ROOT}/lib" "${BASE_COPY}/"
+    cp "${REPO_ROOT}/VERSION" "${BASE_COPY}/"
+    touch "${BASE_COPY}/jar/autoupgrade.jar"
+    echo "AU_TEST_MARKER=1" > "${BASE_COPY}/etc/autoupgrade.env"
+    chmod 755 "${BASE_COPY}/etc"
+    chmod 644 "${BASE_COPY}/etc/autoupgrade.env"
+}
+
+run_conn_copy() {
+    run bash -c "PATH='${WORK_DIR}/bin:${PATH}' \
+        AUTOUPGRADE_JAVA_HOME='${WORK_DIR}' \
+        AUTOUPGRADE_TRUSTSTORE_CANDIDATES='/nonexistent' \
+        ${ENV_PREFIX:-} \
+        bash '${BASE_COPY}/bin/au_check_connectivity.sh' $* 2>&1"
+}
+
+@test "au_check_connectivity: writable etc/ -> FAIL env file with chmod go-w fix, exit 1" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    chmod 775 "${BASE_COPY}/etc"
+    run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"=== Env Files ==="* ]]
+    [[ "${output}" == *"[FAIL] env file level-5 (extension)"* ]]
+    [[ "${output}" == *"chmod go-w '${BASE_COPY}/etc'"* ]]
+    # the checks after the env file section still ran
+    [[ "${output}" == *"=== Endpoint Checks ==="* ]]
+}
+
+@test "au_check_connectivity: group-writable env file -> FAIL with fix naming the file" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    chmod 664 "${BASE_COPY}/etc/autoupgrade.env"
+    run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"[FAIL] env file level-5 (extension)"* ]]
+    [[ "${output}" == *"chmod go-w '${BASE_COPY}/etc/autoupgrade.env'"* ]]
+}
+
+@test "au_check_connectivity: clean env file layout -> OK" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [[ "${output}" == *"[OK] env file level-5 (extension)"* ]]
+    [[ "${output}" != *"[FAIL] env file"* ]]
+}
+
+@test "au_check_connectivity: AUTOUPGRADE_ENV_FILE in a writable dir -> FAIL level-3" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    mkdir -p "${WORK_DIR}/site"
+    echo "X=1" > "${WORK_DIR}/site/my.env"
+    chmod 644 "${WORK_DIR}/site/my.env"
+    chmod 777 "${WORK_DIR}/site"
+    ENV_PREFIX="AUTOUPGRADE_ENV_FILE='${WORK_DIR}/site/my.env'" \
+        run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"[OK] env file level-5 (extension)"* ]]
+    [[ "${output}" == *"[FAIL] env file level-3 (AUTOUPGRADE_ENV_FILE)"* ]]
+    [[ "${output}" == *"chmod go-w '${WORK_DIR}/site'"* ]]
+}
+
+@test "au_check_connectivity: AUTOUPGRADE_ENV_FILE pointing nowhere -> FAIL level-3" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    ENV_PREFIX="AUTOUPGRADE_ENV_FILE='${WORK_DIR}/missing.env'" \
+        run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"[FAIL] env file level-3 (AUTOUPGRADE_ENV_FILE)"* ]]
+    [[ "${output}" == *"file not found"* ]]
+}
+
+@test "au_check_connectivity: ORADBA_CONFIG_DIR level-4 file in a writable dir -> FAIL level-4" {
+    make_mock_java 11
+    make_mock_curl
+    make_keystore
+    make_base_copy
+    mkdir -p "${WORK_DIR}/oradba_cfg"
+    echo "X=1" > "${WORK_DIR}/oradba_cfg/autoupgrade.env"
+    chmod 644 "${WORK_DIR}/oradba_cfg/autoupgrade.env"
+    chmod 770 "${WORK_DIR}/oradba_cfg"
+    ENV_PREFIX="ORADBA_CONFIG_DIR='${WORK_DIR}/oradba_cfg'" \
+        run_conn_copy "--keystore '${WORK_DIR}/keystore'"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"[FAIL] env file level-4 (OraDBA site)"* ]]
+}

@@ -12,6 +12,13 @@
   named because AutoUpgrade derives them; modes other than `create_home` and `deploy` drop them as well. Any other
   value stops the run. Key names: AutoUpgrade patch parameters (docs.oracle.com, 19c to 26ai). The rendered config
   was not run through AutoUpgrade config validation here (#19)
+- `au_check_connectivity.sh` reports every env file level `au_load_config` would read (`etc/autoupgrade.env`,
+  `${ORADBA_CONFIG_DIR}/autoupgrade.env`, `AUTOUPGRADE_ENV_FILE`) in a new "Env Files" section: FAIL with the
+  `chmod go-w` fix when the file or its directory is group/world-writable (same check as `au_load_config`), FAIL for a
+  missing `AUTOUPGRADE_ENV_FILE`. An unsafe level is no longer fatal for the pre-flight check; it is not loaded and the
+  other checks still run (#18)
+- `doc/troubleshooting.md`: env file refused, keystore console errors and `AU_KEYSTORE_TIMEOUT`, TLS inspection and
+  proxy, pin file conflicts, `CSPU` on LINUX.X64, "No releases found"; linked from `doc/index.md` (#22)
 
 ### Changed
 
