@@ -15,6 +15,8 @@ Oracle AutoUpgrade patching tooling - runs standalone or as an OraDBA extension.
 - [Log Cleanup](log-cleanup.md) - safe cleanup of AutoUpgrade global_log_dir
 - [Proxy and Truststore](proxy-and-truststore.md) - TLS inspection, proxy config, endpoint discovery
 - [Network Endpoints](network-endpoints.md) - host table for network teams, connectivity check, request template
+- [Troubleshooting](troubleshooting.md) - env file refused, keystore console, TLS and proxy, pin files,
+  CSPU, "No releases found"
 - [Building in a Container](container-build.md) - image builds without TTY, keystore from build secrets, ARM
 
 ## Reference

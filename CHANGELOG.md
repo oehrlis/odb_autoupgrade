@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- `au_check_connectivity.sh` reports every env file level `au_load_config` would read (`etc/autoupgrade.env`,
+  `${ORADBA_CONFIG_DIR}/autoupgrade.env`, `AUTOUPGRADE_ENV_FILE`) in a new "Env Files" section: FAIL with the
+  `chmod go-w` fix when the file or its directory is group/world-writable (same check as `au_load_config`), FAIL for a
+  missing `AUTOUPGRADE_ENV_FILE`. An unsafe level is no longer fatal for the pre-flight check; it is not loaded and the
+  other checks still run (#18)
+- `doc/troubleshooting.md`: env file refused, keystore console errors and `AU_KEYSTORE_TIMEOUT`, TLS inspection and
+  proxy, pin file conflicts, `CSPU` on LINUX.X64, "No releases found"; linked from `doc/index.md` (#22)
+
 ### Changed
 
 - The script version comes from `VERSION` at runtime (`AU_VERSION` in `lib/common.sh`, `unknown` when the file is
