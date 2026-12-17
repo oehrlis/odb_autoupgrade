@@ -13,6 +13,16 @@
   value stops the run. Key names: AutoUpgrade patch parameters (docs.oracle.com, 19c to 26ai). The rendered config
   was not run through AutoUpgrade config validation here (#19)
 
+### Changed
+
+- The script version comes from `VERSION` at runtime (`AU_VERSION` in `lib/common.sh`, `unknown` when the file is
+  missing). The 16 hardcoded `Version` header lines and `SCRIPT_VERSION` values are gone; a release bump touches
+  `VERSION` and the `.extension` metadata only. `--version` now also works in `au_run.sh` (wrapper option, AutoUpgrade
+  keeps `-version`) and `au_check_connectivity.sh`; `au_keystore.sh` prints a leading `v` like the other scripts.
+  A bats test fails when a script or library hardcodes the release version (#24)
+- `release.yml` fails with a clear error when `doc/release_notes/v<version>.md` is missing instead of publishing a
+  generic text that still pointed to `make install` and `au_download.cfg` (#23)
+
 ## 0.6.5 - 2026-12-14
 
 ### Added

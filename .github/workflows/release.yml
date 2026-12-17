@@ -60,56 +60,14 @@ jobs:
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           RELEASE_NOTES_FILE="doc/release_notes/v${VERSION}.md"
-          
-          # Check if detailed release notes exist
-          if [ -f "$RELEASE_NOTES_FILE" ]; then
-            echo "Using detailed release notes from $RELEASE_NOTES_FILE"
-            cp "$RELEASE_NOTES_FILE" release_notes.md
-          else
-            echo "Release notes file not found, generating generic notes"
-            cat > release_notes.md <<EOF
-          # odb_autoupgrade v${VERSION}
 
-          Oracle Database AutoUpgrade automation scripts.
-
-          ## What's Changed
-
-          See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) for details.
-
-          ## Assets
-
-          - **odb_autoupgrade-${VERSION}.tar.gz**: AutoUpgrade scripts and tools
-          - **odb_autoupgrade-${VERSION}.tar.gz.sha256**: Checksum file
-
-          ## Installation
-
-          \`\`\`bash
-          # Download and extract
-          tar xzf odb_autoupgrade-${VERSION}.tar.gz
-          cd odb_autoupgrade
-
-          # Install
-          make install
-          \`\`\`
-
-          ## Documentation
-
-          - [Installation Guide](https://github.com/${{ github.repository }}/blob/main/doc/installation.md)
-          - [Configuration](https://github.com/${{ github.repository }}/blob/main/doc/configuration.md)
-          - [Reference](https://github.com/${{ github.repository }}/blob/main/doc/reference.md)
-          - [Development](https://github.com/${{ github.repository }}/blob/main/doc/development.md)
-
-          ## Usage
-
-          \`\`\`bash
-          # Run AutoUpgrade
-          au_run.sh -config au_download.cfg -patch -mode download
-
-          # Update AutoUpgrade jar
-          au_update_jar.sh
-          \`\`\`
-          EOF
+          # Release notes are part of the release flow: fail instead of publishing a generic text
+          if [ ! -f "$RELEASE_NOTES_FILE" ]; then
+            echo "::error::Release notes missing: $RELEASE_NOTES_FILE (add it, link it from doc/index.md, re-tag)"
+            exit 1
           fi
+          echo "Using release notes from $RELEASE_NOTES_FILE"
+          cp "$RELEASE_NOTES_FILE" release_notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v1

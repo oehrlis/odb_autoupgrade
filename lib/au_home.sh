@@ -5,7 +5,6 @@
 # Module.....: au_home.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.10
-# Version....: v0.7.0
 # Purpose....: Oracle Home inspection helpers: OS groups from config.c and
 #              binary options from libknlopt.a for WP9 (au_gen_config.sh,
 #              au_home_verify.sh).

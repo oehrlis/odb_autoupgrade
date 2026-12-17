@@ -6,7 +6,6 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.08
-# Version....: v0.5.0
 # Purpose....: Deprecated shim - delegates all invocations to au_keystore.sh.
 # Notes......: This shim will be removed in version 1.0. Update any scripts,
 #              aliases, or documentation to use au_keystore.sh instead.

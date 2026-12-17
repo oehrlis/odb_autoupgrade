@@ -6,7 +6,6 @@
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Editor.....: Stefan Oehrli
 # Date.......: 2026.10.09
-# Version....: v0.6.5
 # Purpose....: Pre-flight connectivity check for Oracle AutoUpgrade.
 #              Validates that all required Oracle endpoints are reachable
 #              through the configured proxy, TLS inspection is detected,
@@ -163,6 +162,7 @@ Pre-flight connectivity check for Oracle AutoUpgrade.
 
 Options:
   --help                Show this message and exit
+  --version             Show the version and exit
   --keystore <dir>      Keystore directory (default: \${AUTOUPGRADE_BASE}/keystore)
   --endpoints <file>    Override endpoint list; one entry per line:
                         host|url|purpose|source  (# comments ignored)
@@ -577,6 +577,7 @@ au_check_keystore() {
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --help)   au_show_help ;;
+        --version) echo "${SCRIPT_NAME} ${SCRIPT_VERSION}"; exit 0 ;;
         --keystore)
             [[ $# -lt 2 ]] && { echo "ERROR: --keystore requires a value" >&2; exit 1; }
             KEYSTORE_DIR="$2"; shift 2 ;;

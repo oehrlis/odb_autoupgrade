@@ -5,7 +5,6 @@
 # Script.....: au_goldimage.sh
 # Author.....: Stefan Oehrli (oes) stefan.oehrli@oradba.ch
 # Date.......: 2026.10.09
-# Version....: v0.6.5
 # Purpose....: Self-built gold image: create, verify checksum, and install.
 #
 #              --create --home <OH> --dest <dir>
@@ -67,8 +66,6 @@ fi
 # =============================================================================
 # SCRIPT DEFAULTS
 # =============================================================================
-
-export SCRIPT_VERSION="v0.6.5"
 
 # Operation mode (exactly one must be set)
 MODE_CREATE=false
