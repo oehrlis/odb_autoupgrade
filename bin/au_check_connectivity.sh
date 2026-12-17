@@ -143,10 +143,67 @@ done
 . "${SCRIPT_BIN_DIR}/../lib/au_lib.sh"
 # - EOF Load Library -----------------------------------------------------------
 
+# - Env File Pre-check ---------------------------------------------------------
+# au_load_config dies on the first env file whose directory or file is
+# group/world-writable, so the pre-flight check could not run at all on such a
+# host. Probe every level au_load_config would read with the same security
+# check, in a subshell (die exits the subshell only), and report the result in
+# the "Env Files" section. A level that fails is not loaded.
+# Entries: "<level label>|<path>|OK|<detail>" or "...|FAIL|<detail>"
+_ENV_FILE_RESULTS=()
+_ENV_FILES_UNSAFE=false
+
+# Probe one env file level; append the result to _ENV_FILE_RESULTS.
+# Usage: au_probe_env_file <label> <path> <must-exist: true|false>
+au_probe_env_file() {
+    local label="$1" file="$2" must_exist="$3" msg dir
+    if [[ ! -f "${file}" ]]; then
+        if [[ "${must_exist}" == true ]]; then
+            _ENV_FILE_RESULTS+=("${label}|${file}|FAIL|file not found")
+            _ENV_FILES_UNSAFE=true
+        else
+            _ENV_FILE_RESULTS+=("${label}|${file}|OK|not present, skipped")
+        fi
+        return 0
+    fi
+    if msg="$( (_au_check_file_security "${file}" "${label}") 2>&1 )"; then
+        _ENV_FILE_RESULTS+=("${label}|${file}|OK|safe to load")
+        return 0
+    fi
+    msg="${msg##*$'\n'}"
+    msg="${msg#*\[ERROR\] }"
+    # The directory refusal names its fix; add the file fix for the other cases
+    if [[ "${msg}" != *"fix:"* ]]; then
+        dir="${file%/*}"
+        msg="${msg} - fix: chmod go-w '${file}' '${dir}'"
+    fi
+    _ENV_FILE_RESULTS+=("${label}|${file}|FAIL|${msg}")
+    _ENV_FILES_UNSAFE=true
+}
+
+# Probe levels 5, 4 and 3 exactly as au_load_config derives them from the
+# caller environment.
+au_precheck_env_files() {
+    au_probe_env_file "level-5 (extension)" "${AUTOUPGRADE_BASE}/etc/autoupgrade.env" false
+    local l4_dir="${ORADBA_CONFIG_DIR:-${ORADBA_ETC:-}}"
+    if [[ -n "${l4_dir}" ]]; then
+        au_probe_env_file "level-4 (OraDBA site)" "${l4_dir}/autoupgrade.env" false
+    fi
+    if [[ -n "${AUTOUPGRADE_ENV_FILE:-}" ]]; then
+        au_probe_env_file "level-3 (AUTOUPGRADE_ENV_FILE)" "${AUTOUPGRADE_ENV_FILE}" true
+    fi
+}
+
+au_precheck_env_files
+# - EOF Env File Pre-check -----------------------------------------------------
+
 # - Site Settings --------------------------------------------------------------
 # au_load_config handles all 7 precedence levels including
-# ${AUTOUPGRADE_BASE}/etc/autoupgrade.env (level-5).
-au_load_config
+# ${AUTOUPGRADE_BASE}/etc/autoupgrade.env (level-5). It is skipped when a level
+# is unsafe (reported below); the check then runs with the caller environment.
+if [[ "${_ENV_FILES_UNSAFE}" == false ]]; then
+    au_load_config
+fi
 # - EOF Site Settings ----------------------------------------------------------
 
 # EXIT trap: remove temp PEM bundle
@@ -652,6 +709,16 @@ if [[ "${DRY_RUN}" == true ]]; then
     done
     printf '[DRY-RUN] Keystore: %s\n' "${KEYSTORE_DIR}"
     exit 0
+fi
+
+# --- Env file checks (same rules as au_load_config) ---
+printf '\n=== Env Files ===\n'
+for _entry in "${_ENV_FILE_RESULTS[@]}"; do
+    IFS='|' read -r _lvl _path _res _detail <<< "${_entry}"
+    au_emit "${_res}" "env file ${_lvl}" "${_path}: ${_detail}"
+done
+if [[ "${_ENV_FILES_UNSAFE}" == true ]]; then
+    printf 'No env file was loaded (au_run.sh would refuse the unsafe one); settings come from the caller environment.\n'
 fi
 
 # --- Endpoint connectivity checks ---
