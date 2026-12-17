@@ -174,7 +174,13 @@ bats -t tests/
 
 # Run shellcheck
 shellcheck bin/*.sh lib/*.sh scripts/*.sh
+
+# Check the profiles with AutoUpgrade in the tools image (docker, offline)
+make validate-cfg
 ```
+
+See [Patch Profiles](patch-profiles.md#checking-profiles-with-autoupgrade-make-validate-cfg) for image, verdict and
+exit codes.
 
 ### 3. Building
 

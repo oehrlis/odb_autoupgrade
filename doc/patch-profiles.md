@@ -75,6 +75,35 @@ same message key:
 - On 21c, `MRP`, `OJVM` and `DPBP` are not supported (`VCP_MRP_UNSUPPORTED_ON_21`, `VCP_INVALID_PATCH_APPLY`).
 - `MRP` exists for 19c from RU 19.17 and is Linux x86-64 only.
 
+## Checking Profiles with AutoUpgrade (make validate-cfg)
+
+`make validate-cfg` renders `etc/au_patch.cfg` for `-mode download` with each profile and lets AutoUpgrade check
+the result offline in the AutoUpgrade tools image built by
+[oradba-docker](https://github.com/oehrlis/oradba-docker). No MOS access, no keystore, no secrets; the container
+runs with `--network none` and `--platform linux/amd64` (works on Apple Silicon).
+
+```bash
+make validate-cfg                              # every etc/profiles/*.profile
+make validate-cfg PROFILES="19.32 19.33-arm"   # selected profiles (name or path)
+make check-validate-cfg                        # proves a broken profile is refused
+scripts/validate_cfg.sh --dry-run -p 19.32     # show the rendered config, no container
+```
+
+- Image: `AU_TOOLS_IMAGE:AU_TOOLS_TAG` (default `ghcr.io/oehrlis/oradba-au-tools:26.7.3.261211`). Not present
+  locally: `docker pull`. Pull fails: the run stops with exit 3 and the build command
+  (`make au-tools-build au-tools-test` in an oradba-docker checkout). Another image: set both variables.
+- Verdict: AutoUpgrade ends every offline run with exit code 1. A config is valid when the run reaches "Operation
+  requires MOS credentials to be loaded into keystore" and shows no config check message; anything else is invalid
+  and printed. Exit 0 all valid, 1 at least one invalid, 2 usage, 3 docker or image missing.
+- Only template and profile count: `autoupgrade.env` levels, `AUTOUPGRADE_ENV_FILE` and `AU_*` from the shell are
+  ignored, paths point into the container (`/tmp/au/...`). The local keyword check runs first.
+- `AU_GOLD_IMAGE=YES|AUTO|ALL`: AutoUpgrade stops at the MOS credential check for gold images before it checks the
+  patch list, so such a profile is checked with `gold_image=NO` and a `NOTE` names it. Gold image rules
+  (`VDGI_LINUX_X64_REQUIRED`) are not checked offline.
+- `create_home` and `deploy` need an Oracle home and are not run through AutoUpgrade here; their rendering is covered
+  by the BATS tests.
+- The target is not part of `make ci`: the GitHub runner has no tools image until it is published on ghcr.
+
 ## Per-Profile Download Folder
 
 With a profile, `AU_DOWNLOAD_FOLDER` defaults to `${AUTOUPGRADE_BASE}/patches/<profile-name>`. Without a profile

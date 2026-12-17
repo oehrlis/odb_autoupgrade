@@ -52,7 +52,7 @@ help: ## Show this help message
 	@echo -e "  make $(COLOR_GREEN)<target>$(COLOR_RESET)"
 	@echo ""
 	@echo -e "$(COLOR_BOLD)Development:$(COLOR_RESET)"
-	@grep -E '^(test|lint|format|check).*:.*?## .*$$' $(MAKEFILE_LIST) | \
+	@grep -E '^(test|lint|format|check|validate).*:.*?## .*$$' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[32m%-22s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo -e "$(COLOR_BOLD)Build & Distribution:$(COLOR_RESET)"
@@ -156,6 +156,24 @@ format-check: ## Check if scripts are formatted correctly
 	else \
 		echo -e "$(COLOR_YELLOW)Warning: shfmt not found$(COLOR_RESET)"; \
 	fi
+
+# AutoUpgrade tools image (built by oradba-docker); a ghcr release needs only a new tag
+AU_TOOLS_IMAGE ?= ghcr.io/oehrlis/oradba-au-tools
+AU_TOOLS_TAG ?= 26.7.3.261211
+AU_TOOLS_PLATFORM ?= linux/amd64
+# Space-separated profile names or paths; empty = every etc/profiles/*.profile
+PROFILES ?=
+VALIDATE_CFG := AU_TOOLS_IMAGE="$(AU_TOOLS_IMAGE)" AU_TOOLS_TAG="$(AU_TOOLS_TAG)" \
+	AU_TOOLS_PLATFORM="$(AU_TOOLS_PLATFORM)" ./scripts/validate_cfg.sh
+
+.PHONY: check-validate-cfg validate-cfg
+validate-cfg: ## Check the download config of each profile with AutoUpgrade in the tools image (offline)
+	@$(VALIDATE_CFG) $(foreach p,$(PROFILES),--profile $(p))
+
+check-validate-cfg: ## Prove validate-cfg refuses a broken profile (tests/fixtures/profiles/broken-mrp-arm)
+	@$(VALIDATE_CFG) --profile tests/fixtures/profiles/broken-mrp-arm.profile; rc=$$?; \
+	if [ "$$rc" -eq 1 ]; then echo -e "$(COLOR_GREEN)✓ broken profile refused$(COLOR_RESET)"; \
+	else echo -e "$(COLOR_RED)✗ expected exit 1 for the broken profile, got $$rc$(COLOR_RESET)" >&2; exit 1; fi
 
 .PHONY: check
 check: lint test ## Run all checks (lint + test)

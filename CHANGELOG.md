@@ -4,6 +4,15 @@
 
 ### Added
 
+- `make validate-cfg` (`scripts/validate_cfg.sh`) renders `etc/au_patch.cfg` for `-mode download` with each shipped
+  profile (or `PROFILES=...`) and lets AutoUpgrade check it offline in the tools image
+  `AU_TOOLS_IMAGE:AU_TOOLS_TAG` (default `ghcr.io/oehrlis/oradba-au-tools:26.7.3.261211`, built by oradba-docker),
+  config over stdin, `--network none`, `--platform linux/amd64`. Valid = the run reaches the MOS keystore stage
+  without a config check message. Missing image: `docker pull`, then exit 3 with the oradba-docker build command -
+  never a silent skip. Site config and `AU_*` from the shell are ignored; gold image profiles are checked with
+  `gold_image=NO` and named. `make check-validate-cfg` proves a broken profile
+  (`tests/fixtures/profiles/broken-mrp-arm.profile`, MRP on ARM) is refused. Not in `make ci` until the image is on
+  ghcr (#21)
 - `au_gen_config.sh` and `au_run.sh` render `patch1.home_settings.binopt.<opt>` for `asm dm dnfs jox olap part rac rat
   sdo uniaud` from `AU_BINOPT_<OPT>` (`YES`/`NO` in any case, `ON`/`OFF` accepted, rendered `yes`/`no`), so a gold
   image home without `source_home` can be relinked with the expected binary options before deploy. `au_gen_config.sh`
